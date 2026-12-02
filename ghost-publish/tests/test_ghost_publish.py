@@ -13,6 +13,7 @@ from prepare_post import (  # noqa: E402
     ghst_flags,
     parse_front_matter,
     payload_for,
+    slug_route,
     split_front_matter,
     strip_scaffolding,
 )
@@ -109,6 +110,51 @@ def test_slug_is_rendered_as_a_flag_on_a_page():
     flags = ghst_flags(meta, "page")
     assert "--slug" in flags
     assert flags[flags.index("--slug") + 1] == "measuring-register"
+
+
+def test_slug_route_follows_the_installed_ghst():
+    """`post create --slug` arrived in 0.21.0. An older build gets the payload
+    route; a page takes --slug on every build; an unreadable version is said
+    to be unknown rather than guessed."""
+    assert slug_route("post", (0, 21, 0)) == "flag"
+    assert slug_route("post", (0, 22, 3)) == "flag"
+    assert slug_route("post", (0, 19, 1)) == "payload"
+    assert slug_route("post", None) == "unknown"
+    assert slug_route("page", (0, 16, 6)) == "flag"
+
+
+def test_slug_is_left_out_of_the_flags_on_an_older_ghst():
+    meta = parse_front_matter(split_front_matter(FRONT_MATTER)[0])
+    flags = ghst_flags(meta, "post", route="payload")
+    assert "--slug" not in flags
+    assert "--title" in flags
+
+
+def _run_prepare(tmp_path, *extra):
+    import subprocess
+    src = tmp_path / "post.md"
+    src.write_text(FRONT_MATTER, encoding="utf-8")
+    out = tmp_path / "body.md"
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPTS_DIR / "prepare_post.py"), str(src), "--out", str(out), *extra],
+        capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout, tmp_path / "body.payload.json"
+
+
+def test_older_ghst_gets_a_payload_written_and_no_slug_flag(tmp_path):
+    stdout, payload = _run_prepare(tmp_path, "--ghst-version", "0.19.1")
+    assert payload.exists()
+    assert json.loads(payload.read_text())["slug"] == "measuring-register"
+    assert "--slug" not in stdout.split("ghst flags")[1].split("note:")[0]
+    assert "--from-json" in stdout
+
+
+def test_current_ghst_gets_the_slug_flag_and_no_payload(tmp_path):
+    stdout, payload = _run_prepare(tmp_path, "--ghst-version", "0.21.0")
+    assert not payload.exists()
+    assert "--slug measuring-register" in stdout
+    assert "older than 0.21.0" not in stdout
 
 
 def test_payload_carries_the_slug_under_ghosts_own_field_names():

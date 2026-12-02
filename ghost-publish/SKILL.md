@@ -140,8 +140,12 @@ ghst post update <post-id> --markdown-file /tmp/body.md --tags "Writing,Python" 
 **A post's slug is a flag on `post create` since 0.21.0**
 ([#389](https://github.com/TryGhost/ghst/issues/389)); `prepare_post.py` now renders it among
 the flags. `post update --slug` is still a *lookup* that selects a post rather than renaming one.
-On an older `ghst`, where `post create` rejects `--slug`, the only route is a JSON payload,
-which `prepare_post.py --payload` writes for you:
+On an older `ghst`, `post create` rejects `--slug` with `unknown option`, and the only route is
+a JSON payload. **`prepare_post.py` checks for this itself:** when the post has a slug it runs
+`ghst --version`, and on a build older than 0.21.0 it leaves `--slug` out of the flags, writes
+`<body>.payload.json` beside the body and prints the `--from-json` command to run. If the version
+cannot be read (ghst missing, or on another machine) it says so and keeps `--slug`; pass
+`--ghst-version X.Y.Z` to decide. Writing the payload explicitly still works:
 
 ```bash
 uv run scripts/prepare_post.py post.md --out /tmp/body.md --payload /tmp/post.json

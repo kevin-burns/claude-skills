@@ -22,8 +22,9 @@ be. So `verify_post.py` compares the whole document in both directions.
 - **Strips front matter before upload.** Ghost has no front-matter concept. Before ghst
   0.21.0 a leading `---` block became prose; since 0.21.0 `ghst` drops it but applies none of
   its fields. `prepare_post.py` removes it and prints the `ghst` flags it implies (`--title`,
-  `--slug`, `--excerpt`, `--tags`). `post create --slug` needs ghst 0.21.0; on older builds
-  `--payload` writes the `--from-json` payload that carries a post's slug.
+  `--slug`, `--excerpt`, `--tags`). `post create --slug` needs ghst 0.21.0; it reads
+  `ghst --version`, and on an older build drops `--slug` and writes the `--from-json` payload
+  that carries a post's slug instead.
 - **Strips the drafting scaffolding too**, which is not front matter and was the reason a
   duplicated title and an internal author note reached a public post. One leading H1, one
   author-note line, and a rule under either — only at the very top, every removal printed to
