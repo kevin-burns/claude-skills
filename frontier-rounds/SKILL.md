@@ -64,6 +64,18 @@ the frontier changes every round:
 design question bloats the session least able to afford it. Step up to `mini` only when a single
 question is genuinely the whole decision.
 
+## Ask for the one constraint
+
+Put one question in the first round, and again whenever the tree has grown wide: **if everything
+else stayed as it is, which single decision or part, if changed, would matter most?** Give your
+recommended answer like any other question. Insist on a specific answer: "performance" or "the
+data model" is a direction, not a constraint; "every write goes through one lock on the session
+table" is one.
+
+The answer orders the rest of the tree. Branches under the constraint come first; a branch that
+cannot change it waits or is cut. If the user's answer and your recommendation differ, that
+disagreement is itself a frontier question for the next round.
+
 ## Ask how it will be verified
 
 Before the session ends, settle **how the work will be checked**, because the answer picks the
@@ -100,7 +112,8 @@ The design-tree / frontier / rounds algorithm, the recommended-answer-per-questi
 the "finding facts is your job, never the user's" rule are from Matt Pocock's `grilling` skill
 (github.com/mattpocock/skills, MIT, commit 9c9f36c), vendored for reference at
 `docs/vendor/writing-for-agents/`. Adapted here in two ways: sub-agent dispatch is scoped to
-read-only environment facts rather than left open, and the design-rules table and
-verification-strategy step are additions.
+read-only environment facts rather than left open, and the design-rules table,
+verification-strategy step and one-constraint question are additions. The constraint question is
+from Eliyahu M. Goldratt's theory of constraints (*The Goal*, 1984).
 
 Design rules content belongs to the `software-design-rules` skill, which credits its own sources.

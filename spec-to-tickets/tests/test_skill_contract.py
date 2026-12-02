@@ -53,7 +53,7 @@ def test_references_exist_and_are_linked():
 
 def test_credit_and_copyright_note():
     for name in ("Matt Pocock", "to-tickets", "Cole Medin", "plan-create-stories", "piv-slice-epic",
-                 "Hunt", "Thomas", "DSDM Consortium"):
+                 "Hunt", "Thomas", "DSDM Consortium", "Goldratt"):
         assert name in TEXT, name
     dsdm = (SKILL / "references" / "dsdm.md").read_text(encoding="utf-8")
     assert "all rights reserved" in dsdm and "paraphrase" in dsdm.lower()
@@ -81,3 +81,9 @@ def test_docs_match_the_reviewed_checks():
     rules = (SKILL / "references" / "rules.md").read_text(encoding="utf-8")
     assert "contingency" in rules and "attested" in rules and "four words" in rules
     assert "goal, success check or anti-goal" in rules
+
+
+def test_one_constraint_step():
+    # Added 2026-12-02: name the single slice or question that moves the goal most, by id.
+    assert "find the one constraint" in TEXT
+    assert "by its id" in TEXT and "is not an\n   answer" in TEXT

@@ -30,6 +30,10 @@ question back into the tree rather than forcing a guess that later rounds build 
 which version is installed, it goes and finds out rather than asking you. Those lookups run in the
 background — only the questions downstream of a lookup wait, so the round keeps moving.
 
+**Expect a constraint question in the first round.** "If everything else stayed as it is, which
+single decision or part, if changed, would matter most?" A specific answer orders the rest of the
+tree: branches under it come first, and branches that cannot change it wait.
+
 **Expect a verification question near the end.** Settling how the work will be checked — tests,
 combinatorial coverage, an ablation, or a decision about what gets faked at a network boundary —
 is much cheaper here than after a plan exists.

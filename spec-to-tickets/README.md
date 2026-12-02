@@ -3,6 +3,10 @@
 Prioritises and checks a breakdown of a spec before anyone builds from it. See `SKILL.md` for how
 the agent uses it; this file is for the person installing it.
 
+Before proposing priorities it names the one constraint: the single slice or open question that,
+once done, moves the PRD's goal most or unblocks the most other slices (Goldratt's theory of
+constraints). It schedules that early and opens the confirm round with it.
+
 It borrows MoSCoW prioritisation and timeboxing from DSDM. It is not an implementation of DSDM
 and covers none of its roles, phases or governance; for the framework itself, read the DSDM Agile
 Project Framework handbook.

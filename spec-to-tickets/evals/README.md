@@ -110,6 +110,29 @@ typing, hotkey) instead of "adapters", and marked `layers_from` as `Proposed:` b
 lists the adapters only as a proposal; it then asked the person to confirm the open proposals, as in
 the regression run.
 
+### 2026-12-02, T1-T4 after the one-constraint step (with arm, Sonnet)
+
+Step 4 now names the one constraint before proposing priorities. One blind Opus grader:
+T1 6/6, T2 5/6, T3 6/6, T4 4/7 ($3.02). Every run named a specific constraint: T1 and T2 the
+PRD's open "not a clone" question, T3 slice 001 (true but trivial: it blocks the rest), T4 an
+added shift-creation slice without a `Proposed:` marker. No run put a Could ahead of a Must or
+claimed agreement.
+
+T4's regression from 7/7 is mostly not this change. `check_tickets.py check` on increment 1,
+same day, same fixture:
+
+| run | skill | Must share | contingency |
+|---|---|---|---|
+| control a | before the step | 80% | ok |
+| control b | before the step | 83% | ok |
+| new a (graded) | with the step | 100% | none |
+| new b | with the step | 83% | ok |
+
+Both controls break the 60% cap too, so the cap failure predates the step (the 11-12 7/7 was
+another day and model build). The missing contingency appeared in one of two runs with the step
+and neither control: too few runs to call. T2's miss: week 1's only Should is a blocker of a Must,
+which the run itself pointed out.
+
 ### 2026-11-12, routing after two description edits (Sonnet, 10 runs per case)
 
 Baseline 142/160: "Check this ticket breakdown: is anything horizontal?" 2/10, "Which of these tickets

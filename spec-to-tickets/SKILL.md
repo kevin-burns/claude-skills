@@ -38,7 +38,13 @@ Scripts are in this skill's `scripts/` directory; run them with `uv run` or `pyt
    `layers_from:`. If the spec names none, or names them only as a proposal, write
    `layers_from: Proposed: <why>` and ask once. The original breakdown stays untouched and is named
    in `source:`.
-4. **Propose and confirm, in one round.** For every slice show its MoSCoW, size and trace, grouped
+4. **Propose and confirm, in one round.** First find the one constraint: if every other slice
+   stayed as it is, which single slice or open question, once done, would move the PRD's goal most
+   or unblock the most other slices? Name it by its id with the reason; "the backend" is not an
+   answer. Schedule it as early as its blockers allow, beside the walking skeleton, and open the
+   round with it. If it is not a Must, or not a slice at all (an undecided question, a dependency
+   outside the work), say so: that usually means the PRD or the breakdown is missing something.
+   For every slice show its MoSCoW, size and trace, grouped
    into increments of the timebox (one week unless the person names another), increment 1 a walking
    skeleton. Before proposing, check the breakdown covers what the stories need to work at all (the
    thing people act on has to be created somewhere), and that each half of the PRD's goal has a Must
@@ -82,4 +88,5 @@ The slicing ideas come from Matt Pocock's `to-tickets` (tracer-bullet vertical s
 edges, expand-migrate-contract) and Cole Medin's `plan-create-stories` and `piv-slice-epic` (slices
 sized for one agent loop, parallel worktrees, just-in-time planning), both MIT; tracer bullets from
 Andrew Hunt and David Thomas, *The Pragmatic Programmer*; MoSCoW, the Minimum Usable SubseT and
-timeboxing from the DSDM Agile Project Framework, published by the DSDM Consortium.
+timeboxing from the DSDM Agile Project Framework, published by the DSDM Consortium; the one-constraint
+question from Eliyahu M. Goldratt's theory of constraints (*The Goal*, 1984).
