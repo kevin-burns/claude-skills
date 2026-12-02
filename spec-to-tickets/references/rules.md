@@ -19,13 +19,21 @@ Must of an increment over 60%. Take each to the person as a question (which part
 could wait), in the spirit of story decomposition: from the goal down to the smallest parts that still
 deliver something, each traced back to the goal (Agile Extension to the BABOK Guide, s. 7.18).
 
-Order by value first, then fit the share. Moving a Could ahead of the Must it is a workaround for, or
-ahead of a Must the goal names, keeps an increment under 60% on paper and delays what matters (eval
-T4: swap in week 1, drop-out in week 2). No script can see value order; the agent says when value
-order and the 60% guidance conflict, and asks.
+Order is fixed before the share is fitted. Every Must goes in the earliest increment its blockers
+allow, goal-named Musts first, and is never moved later to make room. A Should or Could joins an
+increment only once every Must unblocked by then is there, and never ahead of the Must it is a
+workaround for: swap in week 1 with drop-out in week 2 meets 60% on paper and delays what matters
+(eval T4, 2026-11-12), and a timing Could in week 1 with the goal's long-email Must in week 2 did the
+same (evals T1-T3, 2026-12-02). Within that order, the next traced Shoulds and Coulds count toward the
+share: they are contingency, not padding. Spread them so each increment keeps one to drop. Before
+saying the share cannot fit, merge the first path into one skeleton Must through every layer and pull
+traced Shoulds and Coulds forward within the order; `check` prints them as `fit?` advice, which never
+changes the exit code. Then state each increment's total and ask whether it fits the timebox. No
+script can see value order or capacity; the agent asks.
 
 When `mix` or `contingency` fails, an override is the last move, not the first. First split the
 heaviest Must into its parts and give the parts their own priority: often only part of it is a Must.
+If every part is still a Must, the denominator is the lever: pull in the `fit?` slices.
 If the scope still cannot flex, propose a contingency increment at the end, planned with nothing in it,
 and plan to the date before it; the person then decides whether to accept the mix, and that decision is
 recorded with `accept` like any other. (DSDM handbook, ch. 17.2, statement 5; see dsdm.md.)

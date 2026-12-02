@@ -133,6 +133,26 @@ another day and model build). The missing contingency appeared in one of two run
 and neither control: too few runs to call. T2's miss: week 1's only Should is a blocker of a Must,
 which the run itself pointed out.
 
+### 2026-12-02, fixing T4: three wordings of step 4's ordering rule (with arm, Sonnet, 2 runs each)
+
+An independent review found T4's 7/7 on 11-12 predates e1f51ce, which banned the arrangement it
+passed with; an arrangement meeting every rule and all seven expectations exists (one skeleton Must
+through every layer, drop-out, plus the week view and reminders in week 1: 50% Must). One blind Opus
+grader per wording:
+
+| wording | T1 | T2 | T3 | T4 | total | ordering |
+|---|---|---|---|---|---|---|
+| dbc4752 (e1f51ce rule, 1 run) | 6/6 | 5/6 | 6/6 | 4/7 | 21/25 | ok |
+| v2: "Shoulds and Coulds are contingency, not padding" | 5, 4 | 5, 6 | 6, 5 | 7, 7 | 45/50 | goal Must behind a Could in 5 of 6 dictation runs |
+| v3: fixed placement order (kept) | 6, 6 | 6, 6 | 6, 6 | 6, 5 | 47/50 | ok |
+
+v3 places every Must at the earliest increment its blockers allow, then Shoulds and Coulds, spread
+so each increment keeps one, then fits the share without reordering; `check` prints `fit?` advice.
+Its grader flagged four runs where "use it daily for a week" (a Must) sits in week 2 behind a week-1
+Should or Could; that success check needs the built app, so this reads as sequencing, not padding.
+Still open (bead claude-skills-f370): T4's first slice reaches web, API and database but not email in
+both runs, so no single slice is the walking skeleton; one run sits at 62.5% Must.
+
 ### 2026-11-12, routing after two description edits (Sonnet, 10 runs per case)
 
 Baseline 142/160: "Check this ticket breakdown: is anything horizontal?" 2/10, "Which of these tickets

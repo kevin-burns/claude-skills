@@ -252,6 +252,32 @@ def split_candidates(t: Tickets) -> list[tuple[str, str]]:
     return list(out.items())
 
 
+def fit_candidates(t: Tickets) -> list[tuple[str, str]]:
+    """For each increment over the limit: how many more Should or Could points would bring it to 60%, and
+    which traced Shoulds and Coulds from later increments could move in (their blockers are already in
+    this increment or earlier). Advice only; it never changes the exit code. Proposals are not offered:
+    they count toward nothing until the person confirms them."""
+    out: list[tuple[str, str]] = []
+    placed: set[str] = set()
+    for inc in t.increments:
+        placed |= {s.id for s in inc.slices}
+        live = [s for s in inc.slices if s.moscow in ("Must", "Should", "Could") and s.size in SIZE_POINTS
+                and not _proposed(s.traces)]
+        must = sum(SIZE_POINTS[s.size] for s in live if s.moscow == "Must")
+        total = sum(SIZE_POINTS[s.size] for s in live)
+        if not total or must / total <= MUST_SHARE_LIMIT:
+            continue
+        # Smallest total at which must/total <= 0.6, in integers: total >= must * 5 / 3.
+        need = -(-must * 5 // 3) - total
+        later = [s for later_inc in t.increments if later_inc.number > inc.number for s in later_inc.slices
+                 if s.moscow in ("Should", "Could") and s.size in SIZE_POINTS and not _proposed(s.traces)
+                 and all(b in placed for b in s.blocked_by)]
+        movable = ", ".join(f"{s.id} ({s.moscow}, {s.size})" for s in later) or "none"
+        out.append((f"increment-{inc.number}", f"needs {need} more Should or Could point(s) to reach 60%; "
+                                                f"traced ones that could move here: {movable}"))
+    return out
+
+
 def check_acceptance(t: Tickets) -> list[Finding]:
     findings = []
     for s in t.slices():
@@ -473,6 +499,8 @@ def _check(args) -> int:
                 print(f"{'proposed':<11} {s.id:<13} criterion: {c.text.strip()}")
     for sid, advice in split_candidates(tickets):
         print(f"{'split?':<11} {sid:<13} {advice}")
+    for key, advice in fit_candidates(tickets):
+        print(f"{'fit?':<11} {key:<13} {advice}")
     if findings:
         return 1
     if any(o["mode"] == "attested" for o in overrides):

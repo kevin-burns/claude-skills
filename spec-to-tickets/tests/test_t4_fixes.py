@@ -137,3 +137,28 @@ def test_check_prints_split_advice_without_failing(tmp_path):
     run = subprocess.run([sys.executable, str(HERE / "scripts" / "check_tickets.py"), "check", str(d / "tickets.md")],
                          capture_output=True, text=True, check=False, env={**os.environ, "HOME": str(tmp_path)})
     assert "split?" in run.stdout and "T1" in run.stdout and run.returncode == 0, run.stdout
+
+
+def test_fit_advice_names_the_points_and_movable_slices():
+    """2026-12-02: when every part of a Must is still a Must, the lever is the denominator. `fit?` says how
+    many points bring the increment to 60% and which traced later Shoulds/Coulds could move in: not a
+    proposal, and not one blocked by work that is not yet planned."""
+    from dataclasses import replace
+
+    from check_tickets import fit_candidates
+    week1 = inc(sl("T1", size="M"), sl("T2", size="M"), sl("T3", "Could", "S"))  # 4/5 = 80%
+    week2 = inc(sl("T4", "Should", "M"), replace(sl("T5", "Could", "M"), blocked_by=("T6",)),
+                sl("T6", "Could", "S", traces="Proposed: export"), n=2)
+    advice = dict(fit_candidates(Tickets({}, (week1, week2))))
+    # 4 Must points need a total of 7 (4/7 = 57%), so 2 more points.
+    assert advice["increment-1"].startswith("needs 2 more Should or Could point(s)"), advice
+    assert "T4 (Should, M)" in advice["increment-1"]
+    assert "T5" not in advice["increment-1"] and "T6" not in advice["increment-1"]
+    assert "increment-2" not in advice
+
+
+def test_fit_needs_exact_integer_threshold():
+    from check_tickets import fit_candidates
+    # 3 Must of 4: needs a total of 5 (60% exactly), so 1 more point; float 3/0.6 would round to 6.
+    t = Tickets({}, (inc(sl("T1", size="M"), sl("T2"), sl("T3", "Could", "S")), inc(sl("T4", "Could", "S"), n=2)))
+    assert dict(fit_candidates(t))["increment-1"].startswith("needs 1 more"), fit_candidates(t)

@@ -48,9 +48,16 @@ Scripts are in this skill's `scripts/` directory; run them with `uv run` or `pyt
    into increments of the timebox (one week unless the person names another), increment 1 a walking
    skeleton. Before proposing, check the breakdown covers what the stories need to work at all (the
    thing people act on has to be created somewhere), and that each half of the PRD's goal has a Must
-   early. Order increments by value, then fit the share: never put a Could in an earlier increment
-   than a Must it is the workaround for, or than a Must the PRD's goal names, just to keep an
-   increment under 60%. If ordering by value cannot keep it under, say so and ask. For every large Must, tell the person it could be broken down: name the parts, say which are
+   early. Place in this order, and do not reorder to fix a number:
+   (1) every Must goes in the earliest increment its blockers allow, goal-named Musts first; a Must
+   is never moved later to make room. (2) Only then add Shoulds and Coulds, and only to an
+   increment that already holds every Must whose blockers are done by then; never put one before
+   the Must it is a workaround for. Spread them so each increment keeps at least one to drop,
+   rather than spending them all on week 1. (3) If an increment is still over 60%, merge its first
+   path into one skeleton Must through every layer, then pull in traced Shoulds and Coulds from
+   later increments (`check` lists them as `fit?`) without breaking (1) or (2). State each
+   increment's total points and ask whether that fits the timebox. If the share still does not
+   fit, say so and ask. For every large Must, tell the person it could be broken down: name the parts, say which are
    essential and which could wait, and why (a part with a workaround, such as swapping a shift by
    dropping out and signing up again, can usually wait). The person confirms or changes the round;
    you edit `tickets.md`. A reply that does not answer what you asked ("go ahead") is not a
