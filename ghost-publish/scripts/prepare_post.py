@@ -42,13 +42,13 @@ FLAG_FOR_KEY = {
     "tags": "--tags",
 }
 
-# `slug` is the exception, and the asymmetry is ghst's rather than a choice
-# here. Measured on 0.16.6: `page create` takes `--slug <slug>` and sets it,
-# while `post create` has no such option at all and rejects it outright with
-# `error: unknown option '--slug'`. `post update --slug` exists but is a
-# LOOKUP -- it selects a post, it does not rename one. So a post's slug is
-# reachable only through `--from-json`, which is what --payload writes.
-SLUG_FLAG_TARGETS = frozenset({"page"})
+# `slug` was the exception until ghst 0.21.0. Measured on 0.16.6 through
+# 0.19.1: `page create` took `--slug <slug>`, while `post create` rejected it
+# with `error: unknown option '--slug'`. 0.21.0 added it to `post create`
+# (TryGhost/ghst#389), verified 2026-12-02 on a throwaway draft. `post update
+# --slug` is still a LOOKUP -- it selects a post, it does not rename one.
+# --payload stays as the route for older builds.
+SLUG_FLAG_TARGETS = frozenset({"page", "post"})
 
 
 def split_front_matter(text: str) -> tuple[str, str]:
@@ -172,8 +172,8 @@ def ghst_flags(meta: dict, target: str = "post") -> list[str]:
     """Front-matter keys rendered as ghst flags, in a stable order.
 
     `target` decides whether slug is among them -- see SLUG_FLAG_TARGETS.
-    Emitting `--slug` for a post would hand the caller a flag the CLI
-    refuses, which is worse than omitting it and saying why.
+    Both targets take `--slug` on ghst 0.21.0 and later; main() names the
+    version so an older build's rejection is not a surprise.
     """
     flags: list[str] = []
     for key, flag in FLAG_FOR_KEY.items():
@@ -187,8 +187,8 @@ def ghst_flags(meta: dict, target: str = "post") -> list[str]:
 
 
 def payload_for(meta: dict) -> dict:
-    """The `--from-json` payload for a post, which is the only route that
-    sets a slug on one.
+    """The `--from-json` payload for a post: the route that sets a post's
+    slug on ghst older than 0.21.0, where `post create` has no --slug.
 
     Field names here are Ghost's own, not the CLI's flag names: the excerpt
     is `custom_excerpt`, and tags are objects rather than a comma-separated
@@ -216,8 +216,8 @@ def main() -> int:
     parser.add_argument("--target", choices=("post", "page"), default="post",
                         help="post (default) or page; decides whether slug is a flag")
     parser.add_argument("--payload",
-                        help="write a --from-json payload here; the only route "
-                             "that sets a slug on a post")
+                        help="write a --from-json payload here; sets a post's slug "
+                             "on ghst older than 0.21.0")
     parser.add_argument("--keep-scaffolding", action="store_true",
                         help="keep a leading H1 and author note instead of removing "
                              "them; use when the H1 is genuinely part of the post")
@@ -262,15 +262,13 @@ def main() -> int:
         print(f"\nghst flags implied by the front matter ({args.target}):")
         print("  " + " ".join(shlex.quote(f) for f in flags))
 
-    # A slug on a post is not in those flags and must not be silently dropped.
+    # `post create --slug` needs ghst 0.21.0; say so rather than let an older
+    # build reject the flag, and point at the payload route that still works.
     if args.target == "post" and "slug" in meta:
-        if args.payload:
-            print(f"\nslug -> {args.payload}. `post create` has no --slug flag, so pass:"
-                  f"\n  ghst post create --from-json {args.payload} --markdown-file {args.out}")
-        else:
-            print("\nnote: `ghst post create` has no --slug flag, so the front matter's slug"
-                  "\n      is NOT in the flags above. Re-run with --payload PATH and pass it"
-                  "\n      as `ghst post create --from-json PATH`, or the slug is lost.")
+        print("\nnote: --slug on `ghst post create` needs ghst 0.21.0 or later."
+              + (f"\n      On an older build pass: ghst post create --from-json {args.payload}"
+                 f" --markdown-file {args.out}" if args.payload else
+                 "\n      On an older build re-run with --payload PATH and use --from-json PATH."))
 
     # `status` is a Ghost state transition, not a content field -- publishing
     # is a separate, deliberate command and must not be inferred from a file.
