@@ -473,6 +473,11 @@ spellings, and resolves a relative `-var-file` from the unit's run directory. `-
 --json` prints `[]`, not `null`, when nothing is invalid. `--outputs` checks the experimental
 `outputs` block.
 
+**v1.2.4:** `--outputs-mocked` (with `--experiment outputs-block`) reports dependency output
+references that have no mock value; `--outputs` also reports `mock_outputs` keys the dependency
+does not declare. `hcl validate` no longer panics (`value is marked, so must be unmarked first`,
+reproduced on 1.2.3) on an error in an expression that reads a `sensitive()` value.
+
 ## COMMAND: info print
 
 **Category:** configuration
@@ -722,6 +727,21 @@ Docs: https://docs.terragrunt.com/reference/cli/commands/run/
   `use-partial-parse-config-cache` makes it an error. Remove it.
 - `--experiment auth-provider-cache`: the `--auth-provider-cmd` script can return a `cache`
   object (`root`, `globs`, `ttl`) and Terragrunt reuses the response for every matching unit.
+
+**v1.2.4 changes to `run`:**
+- `-detailed-exitcode` is read with one dash or two, from the command line or `extra_arguments`,
+  with any true value (`=true`, `=1`, `=t`, ...). Below v1.2.4 only the bare flag was recognised,
+  and `-detailed-exitcode=true` turned exit 2 (changes) into a failure that skipped dependents
+  (reproduced on 1.2.3 for one unit). Emit the bare flag; it works on every version.
+- Git filters: only filters that contain a Git expression decide how far discovery reaches in the
+  worktrees, including a `--discovery-boundary` and a filters file. A second path or `reading=`
+  filter no longer widens it, so a run can select fewer units than on 1.2.3.
+- `--experiment offline-cas`: `--cas-offline` checks every source before any unit runs and fails
+  with one error per missing source; an SMB source fails unless pinned with a literal
+  `checksum=sha256:<hex>`.
+- `--experiment mcp-command`: `terragrunt mcp` keeps writes in memory unless started with
+  `--allow=fs-rw`. `plan` needs `--allow=exec --allow=fs-rw`, `scaffold` needs `fs-rw`, `fmt`
+  requires `check`, and `--dangerously-allow-apply` is refused without `fs-rw`.
 
 ## COMMAND: apply
 

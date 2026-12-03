@@ -325,6 +325,31 @@ read ONLY the listed reference(s), then act. References are grep-friendly — pr
      no outputs resolves to `{}`), `auth-provider-cache` (reuse one `--auth-provider-cmd`
      response across matching units for a TTL).
 
+   **v1.2.4 (released 2026-12-03) graduated nothing; it is fixes, two tips and experiments.**
+   Recommend it over v1.2.3 for Azure pipelines using OIDC or AKS workload identity, and wherever a
+   plan gate passes `-detailed-exitcode` with a value.
+   - **Fixes that were errors on 1.2.3** (all three reproduced there): a `feature` flag declared in
+     a unit and a deep-merged include (`cannot unmarshal bool into Go struct field
+     CtyJSONOutput.value`), `plan -detailed-exitcode=true` reporting exit 2 as a failure, and
+     `hcl validate` panicking on an error that reads a `sensitive()` value. Emit the bare
+     `-detailed-exitcode`; it works everywhere. After upgrading, a list `default` declared in both
+     files **appends**.
+   - **Same config, different run:** only filters containing a Git expression decide how far
+     discovery reaches in Git worktrees, so adding a path filter no longer widens it and a run
+     can select fewer units. `azurerm` auth now follows OpenTofu's order (ADO service connection,
+     then token or token file, then token request URL) and reads `ARM_OIDC_TOKEN`; dependency
+     outputs are read from state under AKS workload identity and ADO. **Check which identity a
+     pipeline with several of these set now uses.**
+   - **Tips:** `read-not-tracked` replaces `inputs-read-not-tracked` and covers reads in
+     `generate`, `remote_state`, hooks, `extra_arguments` and `variables` inputs: read files in
+     `locals`. `variables-block` warns when an input would pass the 32 KiB `TF_VAR_` limit.
+   - **Experiments (opt-in, do not emit unless enabled):** `commands-variable`
+     (`commands.accept_vars` and friends) and `slash-fns` (`to_slash`/`from_slash`) are new;
+     `outputs-block` gains a per-output `mock_strategy`, `hcl validate --outputs-mocked` and
+     dependencies on stacks; `values-block` gains `validation` blocks and scaffolding from the
+     declared values; `mcp-command` writes to disk only under `--allow=fs-rw`; `offline-cas`
+     reports every missing source up front.
+
    These references cover only some of the active experiments, so an unfamiliar `--experiment` value
    is not evidence that it is wrong — look it up rather than flagging it. For anything newer,
    niche, or not found in the references, look it up — do not guess. In order:
@@ -368,7 +393,7 @@ the fastest route to an answer is the grep handle, not the filename.
 
 | Reference | Holds | Entries | Grep handle |
 |---|---|---|---|
-| `error-patterns.md` | diagnosed errors: likely causes for every one, a fix for 62 | 74 | `^## ERROR:` |
+| `error-patterns.md` | diagnosed errors: likely causes for every one, a fix for 67 | 79 | `^## ERROR:` |
 | `functions.md` | built-in functions by category | 31 | `^## FUNCTION:` |
 | `best-practices.md` | practices, plus comparisons and decision guides | 29 / 7 / 3 | `^## PRACTICE:` `^## COMPARISON:` `^## DECISION:` |
 | `cli-reference.md` | the 1.x command tree and the `--filter` system | 24 | `^## COMMAND:` |
@@ -391,7 +416,7 @@ Counts are verified against the files, not asserted: regenerate with
 - `references/functions.md` — built-in functions by category. `grep '^## FUNCTION: get_env'`
 - `references/cli-reference.md` — full 1.0 command tree + `--filter` system.
   `grep '^## COMMAND: stack run'`
-- `references/error-patterns.md` — 74 diagnosed errors. Every one names likely causes; **62
+- `references/error-patterns.md` — 79 diagnosed errors. Every one names likely causes; **67
   carry a fix**, and an entry with no `**Solutions:**` section has none to give — say so
   rather than improvising one. Grep error keywords first:
   `grep -in 'state lock' references/error-patterns.md`

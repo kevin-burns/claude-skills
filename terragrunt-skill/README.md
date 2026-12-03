@@ -17,7 +17,7 @@ the listed reference, act:
 | Scaffold configs, envs, stacks | GENERATE | `architecture-patterns.md` + `templates/` |
 | Validate / lint / CI | VALIDATE | `scripts/validate.sh`, `cli-reference.md` |
 | Review or audit a repo | REVIEW | `best-practices.md` |
-| An error was pasted | DIAGNOSE | grep `error-patterns.md` — 74 diagnosed errors, 62 with a fix |
+| An error was pasted | DIAGNOSE | grep `error-patterns.md` — 79 diagnosed errors, 67 with a fix |
 | "What does X do" | LOOKUP | grep the matching reference |
 | Multi-account, mocks, AVM, CFT | EXAMPLES | `advanced-examples.md` — 28 worked examples |
 | OIDC, plan-then-apply pipelines | CI/CD | `cicd.md` |
@@ -122,6 +122,19 @@ experiments arrived: `values-block`, `outputs-block`, `path-variable`, `empty-de
 and `auth-provider-cache`. The rejected flag, the stack local and the dependency reference were
 reproduced on 1.2.3; the rest comes from the release notes.
 
+### What v1.2.4 changed for this skill
+
+v1.2.4 (2026-12-03) graduated nothing. Three things that were errors on 1.2.3 now work: a
+`feature` flag declared in a unit and a deep-merged include, `plan -detailed-exitcode=true`, and
+`hcl validate` on an expression reading a `sensitive()` value. All three were reproduced on 1.2.3
+and are now error entries with workarounds checked there. Two changes alter what a working setup
+does: a bounded Git filter is no longer widened by a second filter, and `azurerm` authentication
+follows OpenTofu's order, so a pipeline with several credentials set can sign in as a different
+identity. The `read-not-tracked` tip names every part of a config whose file reads filters miss.
+Two experiments arrived, `commands-variable` and `slash-fns`, and `outputs-block`, `values-block`,
+`mcp-command` and `offline-cas` grew. Everything not reproduced comes from the release notes; the
+1.2.4 binary itself was not run.
+
 So: **when a Terragrunt release lands, re-read the release body in full** before trusting
 these references. Not the summary — the Experiments section sits well below the fold, and
 skimming it is exactly how the v1.1.2 Azure reversal was nearly missed, and how the
@@ -139,7 +152,7 @@ release-candidate warning missed the generated-file and Azure-bootstrap changes 
   `offline-cas`, `base64gzip-compat` and a reserved `tg-login`, v1.2.0 completed eleven and
   added `mcp-command`, v1.2.2 added `variables-block` and `no-dot-terragrunt-cache`, v1.2.3
   added five more (`values-block`, `outputs-block`, `path-variable`, `empty-dependency-outputs`,
-  `auth-provider-cache`), and these
+  `auth-provider-cache`), v1.2.4 added `commands-variable` and `slash-fns`, and these
   references cover only some. An unfamiliar `--experiment` value is *not* evidence that it
   is wrong — look it up rather than flagging it.
 - **It does not assume OpenTofu or Terraform.** Terragrunt orchestrates either; the skill

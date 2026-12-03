@@ -63,7 +63,9 @@ match the units whose files changed.
   `autoinclude` block's `inputs`) is not recorded, so neither `reading=` nor a Git filter selects
   the unit when that file changes. Read it in `locals` and reference the local. v1.2.2 prints the
   `inputs-read-not-tracked` tip at each such read (`--no-tip inputs-read-not-tracked` silences
-  it); reproduced on 1.2.2. **Stacks:** below v1.2.2 a read in a `unit`/`stack` block's `values`
+  it); reproduced on 1.2.2. v1.2.4 renames the tip `read-not-tracked` and widens it to reads in
+  `generate`, `remote_state`, hooks, `extra_arguments` and `variables` inputs, none of which are
+  tracked either (release notes). **Stacks:** below v1.2.2 a read in a `unit`/`stack` block's `values`
   was not tracked either, so the stack was never regenerated; v1.2.2 tracks reads anywhere in a
   stack file except `autoinclude`.
 - **Local module files now count (v1.1.0):** when a unit's `terraform` `source` is a local

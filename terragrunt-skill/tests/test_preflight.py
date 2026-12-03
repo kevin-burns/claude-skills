@@ -174,9 +174,8 @@ def test_1_2_2_reports_its_hazards():
     assert "ahead of every gate" not in out
 
 
-def test_1_2_3_reports_its_hazards_and_is_the_newest_gate():
+def test_1_2_3_reports_its_hazards():
     out = lines_for("1.2.3")
-    assert "DO NOT EMIT" not in out
     hazards = out.split("UPGRADE HAZARDS", 1)[1]
     for needle in ("is not a valid", "--config main.hcl", "terragrunt.hcl.json",
                    "cycle detected during queue construction", "Could not evaluate all locals",
@@ -266,3 +265,22 @@ def test_read_version_surfaces_a_nonzero_exit():
 
     raw, err = preflight.read_version(run=run)
     assert "exited 3" in err
+
+
+def test_1_2_4_reports_its_hazards_and_is_the_newest_gate():
+    out = lines_for("1.2.4")
+    assert "DO NOT EMIT" not in out
+    hazards = out.split("UPGRADE HAZARDS", 1)[1]
+    for needle in ("Git expression", "ARM_ADO_PIPELINE_SERVICE_CONNECTION_ID",
+                   "-detailed-exitcode=true", "32768"):
+        assert needle in hazards, needle
+    for experiment in ("commands-variable", "slash-fns", "--allow=fs-rw", "--outputs-mocked",
+                       "read-not-tracked"):
+        assert experiment in out, experiment
+    assert "ahead of every gate" not in out
+
+
+def test_the_1_2_4_hazards_are_not_reported_on_1_2_3():
+    out = lines_for("1.2.3")
+    assert "ARM_ADO_PIPELINE_SERVICE_CONNECTION_ID" not in out
+    assert "v1.2.4+" in out.split("DO NOT EMIT", 1)[1]

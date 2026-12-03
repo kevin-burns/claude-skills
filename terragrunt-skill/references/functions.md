@@ -643,6 +643,8 @@ terraform {
 
 Related: get_terraform_commands_that_need_input, get_terraform_commands_that_need_locking, get_terraform_commands_that_need_parallelism
 
+**v1.2.4 experiment `commands-variable`:** the four lists are also readable as `commands.accept_vars`, `commands.accept_input`, `commands.accept_locking` and `commands.accept_parallelism`. Emit the functions unless the repo enables the experiment.
+
 ## FUNCTION: constraint_check
 
 **Signature:** `constraint_check(version, constraint)`  |  **Returns:** bool  |  **Category:** utility

@@ -127,6 +127,23 @@ GATES = (
         "path.unit / path.stack / path.include / path.read     --experiment path-variable",
         "values block declaring a unit's or stack's values     --experiment values-block",
     )),
+    ("1.2.4", "fixes, tips and opt-in experiments", (
+        "tip read-not-tracked replaces the v1.2.2 inputs tip: reads in generate, remote_state, "
+        "hooks, extra_arguments and variables inputs are untracked too; read in locals",
+        "plan -detailed-exitcode=true (and --detailed-exitcode=1, ...) exits 2 like the bare flag",
+        "feature defaults deep-merge (scalar replaced, lists append, maps merge) instead of crashing",
+        "hcl validate reports errors that read a sensitive() value instead of panicking",
+        "azurerm: dependency outputs read from state under AKS workload identity and ADO "
+        "service connections; ARM_OIDC_TOKEN read when bootstrapping",
+        "commands.accept_vars / accept_locking / accept_input / accept_parallelism  "
+        "--experiment commands-variable",
+        "to_slash(path) / from_slash(path)                     --experiment slash-fns",
+        "output-level mock_strategy; hcl validate --outputs-mocked   --experiment outputs-block",
+        "validation blocks in values { value ... }; scaffold reads declared values  "
+        "--experiment values-block",
+        "terragrunt mcp writes to disk only with --allow=fs-rw (plan needs exec + fs-rw)  "
+        "--experiment mcp-command",
+    )),
 )
 
 # Changes that break a working configuration on upgrade WITHOUT anyone enabling anything.
@@ -290,6 +307,18 @@ HAZARDS = {
         "render --format json prints numbers in full (1e21 -> 1000000000000000000000).",
         "hcl validate --show-config-path --json prints [] not null when nothing is invalid.",
         "terragrunt.hcl.json units are now DISCOVERED by find, list, run --all and --filter.",
+    )),),
+    "1.2.4": ((None, (
+        "Git filters: only filters that contain a Git expression decide how far discovery reaches "
+        "in the worktrees; a second path or reading= filter no longer widens it, so a find or "
+        "run --all can select FEWER units than on 1.2.3.",
+        "azurerm auth order now matches OpenTofu: a token or token file beats a token request "
+        "URL, and an ADO service connection (ARM_ADO_PIPELINE_SERVICE_CONNECTION_ID) beats both. "
+        "Backend bootstrap with use_aks_workload_identity no longer tries the Azure CLI first. "
+        "A pipeline can authenticate as a DIFFERENT identity: check which one.",
+        "-detailed-exitcode=true with changes now aggregates as exit 2 under run --all instead of "
+        "Failed with dependents skipped: a CI gate keyed on the old failure sees changes, not an error.",
+        "otel-logs buffer holds 32768 records and reports unconfirmed records at exit.",
     )),),
 }
 

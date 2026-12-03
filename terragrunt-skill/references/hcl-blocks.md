@@ -304,6 +304,14 @@ outputs {
 `hcl validate --outputs` checks each declared output exists in the module and that dependents
 read only declared outputs. Declaring the block without the experiment is an error.
 
+**v1.2.4, same experiment.** An `output` block takes its own `mock_strategy`, overriding the
+`outputs` block's for that output only (a `dependency` block's attributes still win over both).
+`hcl validate --outputs-mocked` reports each `dependency.<name>.outputs.<output>` reference that
+has no mock value, which would fail `run --all plan` before the dependency is applied, and
+`--outputs` now flags a `mock_outputs` key the dependency does not declare (`Undeclared mock
+output`; runs still read it). A `dependency` on a **stack** reads the `outputs` blocks of the
+stack's units, as `dependency.<name>.outputs.<unit>.<output>`; generate the stack first.
+
 Related: dependencies, inputs
 
 ## ATTRIBUTE: download_dir
@@ -554,6 +562,12 @@ Specifies the input variables to pass to the Terraform module. These values are 
 inside `inputs`, so a change to that file does not select the unit. Read it in `locals` (or
 `mark_as_read` it there) and reference the local. v1.2.2 prints the `inputs-read-not-tracked`
 tip at each such read; reproduced on 1.2.2, where the filter matched only after the move.
+**The rule is wider than `inputs` (v1.2.4 release notes):** reads in `generate`, `remote_state`,
+the hooks and `extra_arguments` of `terraform`, and a `variables` block's `inputs` are not tracked
+either. v1.2.4 replaces the tip with `read-not-tracked`, which points at all of them (including
+`mark_as_read` there); `--no-tip inputs-read-not-tracked` still silences it. With
+`--experiment variables-block`, v1.2.4 also prints a `variables-block` tip when an input would
+exceed the 32 KiB `TF_VAR_` soft limit (`argument list too long`).
 
 **Inputs too large for the environment:** the v1.2.2 `variables-block` experiment adds a
 `variables` block whose `kind` is `env` (default, `TF_VAR_*`), `tfvar` (`terragrunt.auto.tfvars`)
@@ -825,6 +839,12 @@ inputs = {
   string_feature_flag = feature.string_flag.value
 }
 ```
+
+**Deep merge (v1.2.4).** When a unit and a file it includes with `merge_strategy = "deep"` both
+declare the same flag, the defaults merge like one `inputs` attribute: the unit's bool, number or
+string wins, lists append, maps merge. Below v1.2.4 a non-map default declared in both failed with
+`json: cannot unmarshal bool into Go struct field CtyJSONOutput.value` (reproduced on 1.2.3; see
+error-patterns.md). Declare the flag once, or use `shallow`, on older builds.
 
 Read a flag as `feature.<name>.value`. This is the producer for the `if` condition on
 `## BLOCK: exclude` — a unit is commonly excluded on a feature flag rather than on a hardcoded
@@ -1228,6 +1248,31 @@ values {
   }
 }
 ```
+
+**v1.2.4, same experiment:** a `value` block takes `validation` blocks (`condition` reading
+`values.<name>`, `error_message`). `stack generate` reports a failure at the `unit`/`stack` line
+that passes the value, and the same checks run on `terragrunt.values.hcl` and on each `default`.
+`scaffold` and the Catalog TUI read the declared block: a value without a default is required, one
+with a default is written commented out.
+
+```hcl
+values {
+  value "name" {
+    type = string
+    validation {
+      condition     = can(regex("^[a-z-]+$", values.name))
+      error_message = "The name must be lowercase letters and dashes."
+    }
+  }
+}
+```
+
+**v1.2.4 experiments `commands-variable` and `slash-fns` (do not emit unless enabled).**
+`commands.accept_vars`, `commands.accept_locking`, `commands.accept_input` and
+`commands.accept_parallelism` name the lists the `get_terraform_commands_that_need_*()` functions
+return (the functions are unchanged). `to_slash(path)` and `from_slash(path)` convert separators,
+for keys built from `path_relative_to_include()` on Windows; on Linux and macOS both return the
+path unchanged.
 
 **v1.2.3 experiment `path-variable`.** `path.unit`, `path.stack`, `path.download`, `path.include`
 and `path.read` name each location directly, where `get_terragrunt_dir()` and friends return

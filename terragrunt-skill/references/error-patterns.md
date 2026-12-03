@@ -53,6 +53,11 @@
 - [ERROR: Dependency reference not allowed](#error-dependency-reference-not-allowed)
 - [ERROR: cycle detected during queue construction](#error-cycle-detected-during-queue-construction)
 - [ERROR: sets update_source_with_cas, which only the CAS can rewrite](#error-sets-update_source_with_cas-which-only-the-cas-can-rewrite)
+- [ERROR: json: cannot unmarshal bool into Go struct field CtyJSONOutput.value](#error-json-cannot-unmarshal-bool-into-go-struct-field-ctyjsonoutputvalue)
+- [ERROR: Failed to execute "tofu plan -detailed-exitcode=true" … exit status 2](#error-failed-to-execute-tofu-plan--detailed-exitcodetrue--exit-status-2)
+- [ERROR: TERRAGRUNT CRASH: value is marked, so must be unmarked first](#error-terragrunt-crash-value-is-marked-so-must-be-unmarked-first)
+- [ERROR: no token file specified. Check pod configuration or set TokenFilePath in the options](#error-no-token-file-specified-check-pod-configuration-or-set-tokenfilepath-in-the-options)
+- [ERROR: failed to generate stacks in worktrees … There is no variable named "values"](#error-failed-to-generate-stacks-in-worktrees--there-is-no-variable-named-values)
 - [ERROR: Undefined local reference](#error-undefined-local-reference)
 - [ERROR: Working directory error](#error-working-directory-error)
 - [ERROR: Circular dependency detected](#error-circular-dependency-detected)
@@ -90,7 +95,7 @@
 > both of which were live and undocumented for four releases. Neither has been reproduced
 > against a binary; they are read from the changelog and labelled as such.
 >
-> **What that means for you.** Every entry names likely causes. **Of the 74 entries, only 62 carry a fix**, and an
+> **What that means for you.** Every entry names likely causes. **Of the 79 entries, only 67 carry a fix**, and an
 > entry with no `**Solutions:**` section has none to give — say so rather than improvising one.
 > An entry carrying a "Verified against terragrunt 1.1.3" line was checked against the binary
 > on that date; the rest were not, and may describe a pre-1.0 world. Flag and avoid pre-1.0
@@ -111,14 +116,14 @@ first — several v1.1.1 fixes were for crashes (`run --all` dependency discover
 cause.
 
 ## Categories
-- **authentication** (3): AWS credentials not found, Azure authentication required, GCP credentials not found
+- **authentication** (4): AWS credentials not found, Azure authentication required, GCP credentials not found, `no token file specified` with azurerm OIDC (below v1.2.4)
 - **backend** (5): S3 bucket does not exist, Access denied to backend, GCS bucket not found, Azure storage account not found, Azure backend 403 (shared key disabled / missing RBAC)
 - **provider** (1): azurerm provider requires subscription_id (v4+)
-- **configuration** (37): HCL that will not parse or evaluate, the seven `include` entries, the five `generate` entries, the five `locals` entries, the seven hook entries, No Terraform configuration files found, Missing required input variable, Remote state configuration missing, Invalid terraform source, Working directory error, ParentFileNotFoundError on a file that sits beside the config, a `run` flag passed to `render` and friends (v1.2.3+), an unevaluable stack-file local (v1.2.3+), a dependency reference in a version constraint (v1.2.3+)
+- **configuration** (40): HCL that will not parse or evaluate, the seven `include` entries, the five `generate` entries, the five `locals` entries, the seven hook entries, No Terraform configuration files found, Missing required input variable, Remote state configuration missing, Invalid terraform source, Working directory error, ParentFileNotFoundError on a file that sits beside the config, a `run` flag passed to `render` and friends (v1.2.3+), an unevaluable stack-file local (v1.2.3+), a dependency reference in a version constraint (v1.2.3+), a feature deep-merge `cannot unmarshal` (below v1.2.4), an `hcl validate` crash on a sensitive value (below v1.2.4), worktree stacks with no `values` (below v1.2.4)
 - **dependency** (19): Circular dependency detected, a cycle through excluded units (v1.2.3+), a failed CAS fetch under `update_source_with_cas` (v1.2.3+), Module not found, Could not download source, `invalid repository name` from a `depth=` query parameter (v1.1.0–1.1.3), `CAS processing failed … source escapes repository root` (v1.1.0–1.1.3), Git authentication failed, Git ref not found, Module subdirectory not found, Module registry unavailable, Module checksum mismatch…
 - **network** (2): Network timeout, Connection refused
 - **state** (4): Error acquiring state lock, Backend configuration changed, Failed to get existing workspaces, encountered unencrypted payload without unencrypted method configured
-- **terraform** (3): Terraform version constraint not met, Provider not found, Provider version constraint
+- **terraform** (4): Terraform version constraint not met, Provider not found, Provider version constraint, `-detailed-exitcode=true` reported as a failure (below v1.2.4)
 
 ## ERROR: AWS credentials not found
 **Category:** authentication
@@ -1512,6 +1517,151 @@ wrong sources and nothing said so.
 Read the `<error>` part first. If the source depended on an `insteadOf` or `extraHeader` in the
 repository's `.git/config`, move that setting to the global config (`git config --global`) or to
 the CI runner's system config, or write the real URL in the source.
+
+## ERROR: json: cannot unmarshal bool into Go struct field CtyJSONOutput.value
+**Category:** configuration
+
+```
+ERROR error occurred:
+
+* json: cannot unmarshal bool into Go struct field CtyJSONOutput.value of type map[string]interface {}
+```
+
+Reproduced on 1.2.3 with `hcl validate` and `render --format json`; fixed in v1.2.4 (release
+notes). The message names a bool; a number, string or list default fails the same way with its
+own type.
+
+**Likely causes:**
+- The same `feature` flag declared in a unit and in a file it includes with
+  `merge_strategy = "deep"`, with a scalar or list `default`:
+
+```hcl
+# root.hcl
+feature "enable_monitoring" {
+  default = false
+}
+
+# app/terragrunt.hcl
+include "root" {
+  path           = find_in_parent_folders("root.hcl")
+  merge_strategy = "deep"
+}
+
+feature "enable_monitoring" {
+  default = true
+}
+```
+
+**Solutions:**
+
+Upgrade to v1.2.4+. The defaults then merge as one attribute of `inputs` does under `deep`: the
+unit's bool, number or string replaces the included one, two lists append, two maps merge key by
+key. **Mind the list case after upgrading:** a list default declared in both places becomes the
+two lists joined, not the unit's list. Below v1.2.4, declare the flag in only one of the two
+files, or use the default `shallow` merge for that include. (Checked on 1.2.3: with `shallow`, the unit's `default = true` wins and `hcl validate` passes.)
+
+## ERROR: Failed to execute "tofu plan -detailed-exitcode=true" … exit status 2
+**Category:** terraform
+
+```
+ERROR  Run failed: 2 errors occurred:
+* Failed to execute "tofu plan -detailed-exitcode=true -no-color -input=false" in ./a/.terragrunt-cache/...
+  exit status 2
+* Unit 'b' did not run due to a failure in 'a'
+```
+
+Reproduced on 1.2.3 for one unit (exit 2 reported as an `ERROR`); the `run --all` form above is
+from the v1.2.4 release notes. Exit 2 from `-detailed-exitcode` means "changes present", not a
+failure. Below v1.2.4 Terragrunt recognised only the bare `-detailed-exitcode`; with a value it
+treated exit 2 as a failure, marked the unit `Failed` and skipped its dependents.
+
+**Likely causes:**
+- `-detailed-exitcode=true` (or `=1`, `=t`, `--detailed-exitcode=true`) on the command line or in
+  `extra_arguments`, on Terragrunt below v1.2.4.
+
+**Solutions:**
+
+Write the bare flag, `-detailed-exitcode`, which every version reads, or upgrade to v1.2.4+, which
+reads any true spelling with one dash or two and returns the aggregate exit code under
+`run --all`. A CI gate written around the old failure now sees exit 2 (changes) instead.
+
+## ERROR: TERRAGRUNT CRASH: value is marked, so must be unmarked first
+**Category:** configuration
+
+```
+***************************** TERRAGRUNT CRASH *****************************
+
+Terragrunt crashed. This is always indicative of a bug within Terragrunt.
+```
+
+The saved panic report reads `Panic: value is marked, so must be unmarked first`. Reproduced on
+1.2.3 with `hcl validate`; fixed in v1.2.4, which reports the error and leaves the sensitive value
+out of it (release notes).
+
+**Likely causes:**
+- An expression that reads a `sensitive()` value, evaluated by `hcl validate`:
+
+```hcl
+locals {
+  password = sensitive(get_env("DB_PASSWORD"))
+}
+
+exclude {
+  if      = local.password == ""
+  actions = ["plan"]
+}
+```
+
+**Solutions:**
+
+Upgrade to v1.2.4+. Below it, do not branch on a sensitive value: test the raw input instead
+(`get_env("DB_PASSWORD", "") == ""` in its own local) and mark only the value you pass on (checked on 1.2.3: no crash). The
+crash report includes the command line, so read it for secrets before attaching it to an issue.
+
+## ERROR: no token file specified. Check pod configuration or set TokenFilePath in the options
+**Category:** authentication
+
+```
+no token file specified. Check pod configuration or set TokenFilePath in the options
+```
+
+From the v1.2.4 release notes; not reproduced. Bootstrapping an `azurerm` backend with
+`ARM_USE_OIDC=true` and the token in `ARM_OIDC_TOKEN` failed below v1.2.4, because Terragrunt did
+not read `oidc_token` or `ARM_OIDC_TOKEN`.
+
+**Likely causes:**
+- OIDC with the token passed as a value (`ARM_OIDC_TOKEN` / `oidc_token`) rather than a file, on
+  Terragrunt below v1.2.4.
+
+**Solutions:**
+
+Upgrade to v1.2.4+, or pass the token as a file (`AZURE_FEDERATED_TOKEN_FILE`). On v1.2.4+ the
+order matches OpenTofu: an Azure DevOps service connection (`ado_service_connection_id` /
+`ARM_ADO_PIPELINE_SERVICE_CONNECTION_ID`) first, then a token or token file, then a token request
+URL. **With more than one of these set, check which identity the run now uses.**
+
+## ERROR: failed to generate stacks in worktrees … There is no variable named "values"
+**Category:** configuration
+
+```
+failed to generate stacks in worktrees: ... Unknown variable; There is no variable named "values".
+```
+
+From the v1.2.4 release notes; not reproduced. Below v1.2.4 a Git expression with a boundary
+stopped respecting it once the command had a second positive filter, so Terragrunt generated every
+stack in the Git worktrees, including catalog stacks outside the boundary that read `values`
+only a parent stack supplies.
+
+**Likely causes:**
+- A bounded Git filter combined with a path or `reading=` filter:
+  `terragrunt find --filter '(./live)...[main...HEAD]' --filter './live/app'`.
+
+**Solutions:**
+
+Upgrade to v1.2.4+: only filters that contain a Git expression decide how far discovery reaches in
+the worktrees. Below it, run the Git filter on its own, or keep catalog stacks outside the
+repository paths the worktree scan reaches. Expect a v1.2.4 run to select fewer units than the
+same command did on 1.2.3.
 
 ## ERROR: Undefined local reference
 **Category:** configuration
