@@ -1527,8 +1527,8 @@ ERROR error occurred:
 * json: cannot unmarshal bool into Go struct field CtyJSONOutput.value of type map[string]interface {}
 ```
 
-Reproduced on 1.2.3 with `hcl validate` and `render --format json`; fixed in v1.2.4 (release
-notes). The message names a bool; a number, string or list default fails the same way with its
+Reproduced on 1.2.3 with `hcl validate` and `render --format json`; fixed in v1.2.4 (checked on
+1.2.4: `render --format json` exits 0 and the unit's `default = true` wins). The message names a bool; a number, string or list default fails the same way with its
 own type.
 
 **Likely causes:**
@@ -1570,8 +1570,9 @@ ERROR  Run failed: 2 errors occurred:
 * Unit 'b' did not run due to a failure in 'a'
 ```
 
-Reproduced on 1.2.3 for one unit (exit 2 reported as an `ERROR`); the `run --all` form above is
-from the v1.2.4 release notes. Exit 2 from `-detailed-exitcode` means "changes present", not a
+Reproduced on 1.2.3 for one unit (exit 2 reported as an `ERROR`); on 1.2.4 the same `run --all`
+exits 2 with the unit `Succeeded`. The multi-unit form above, with skipped dependents, is from
+the v1.2.4 release notes. Exit 2 from `-detailed-exitcode` means "changes present", not a
 failure. Below v1.2.4 Terragrunt recognised only the bare `-detailed-exitcode`; with a value it
 treated exit 2 as a failure, marked the unit `Failed` and skipped its dependents.
 
@@ -1596,7 +1597,12 @@ Terragrunt crashed. This is always indicative of a bug within Terragrunt.
 
 The saved panic report reads `Panic: value is marked, so must be unmarked first`. Reproduced on
 1.2.3 with `hcl validate`; fixed in v1.2.4, which reports the error and leaves the sensitive value
-out of it (release notes).
+out of it. Checked on 1.2.4, which exits 1 with:
+
+```
+Error: Sensitive value not allowed
+  = This argument does not accept a value marked as sensitive.
+```
 
 **Likely causes:**
 - An expression that reads a `sensitive()` value, evaluated by `hcl validate`:

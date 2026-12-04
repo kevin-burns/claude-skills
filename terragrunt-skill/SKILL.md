@@ -328,7 +328,7 @@ read ONLY the listed reference(s), then act. References are grep-friendly — pr
    **v1.2.4 (released 2026-12-03) graduated nothing; it is fixes, two tips and experiments.**
    Recommend it over v1.2.3 for Azure pipelines using OIDC or AKS workload identity, and wherever a
    plan gate passes `-detailed-exitcode` with a value.
-   - **Fixes that were errors on 1.2.3** (all three reproduced there): a `feature` flag declared in
+   - **Fixes that were errors on 1.2.3** (all three reproduced there and confirmed fixed on 1.2.4): a `feature` flag declared in
      a unit and a deep-merged include (`cannot unmarshal bool into Go struct field
      CtyJSONOutput.value`), `plan -detailed-exitcode=true` reporting exit 2 as a failure, and
      `hcl validate` panicking on an error that reads a `sensitive()` value. Emit the bare

@@ -127,13 +127,13 @@ reproduced on 1.2.3; the rest comes from the release notes.
 v1.2.4 (2026-12-03) graduated nothing. Three things that were errors on 1.2.3 now work: a
 `feature` flag declared in a unit and a deep-merged include, `plan -detailed-exitcode=true`, and
 `hcl validate` on an expression reading a `sensitive()` value. All three were reproduced on 1.2.3
-and are now error entries with workarounds checked there. Two changes alter what a working setup
+and confirmed fixed on 1.2.4, and are now error entries with workarounds checked on 1.2.3. Two changes alter what a working setup
 does: a bounded Git filter is no longer widened by a second filter, and `azurerm` authentication
 follows OpenTofu's order, so a pipeline with several credentials set can sign in as a different
 identity. The `read-not-tracked` tip names every part of a config whose file reads filters miss.
 Two experiments arrived, `commands-variable` and `slash-fns`, and `outputs-block`, `values-block`,
-`mcp-command` and `offline-cas` grew. Everything not reproduced comes from the release notes; the
-1.2.4 binary itself was not run.
+`mcp-command` and `offline-cas` grew. Everything else, including the Git filter and `azurerm`
+changes, comes from the release notes and was not reproduced.
 
 So: **when a Terragrunt release lands, re-read the release body in full** before trusting
 these references. Not the summary — the Experiments section sits well below the fold, and
