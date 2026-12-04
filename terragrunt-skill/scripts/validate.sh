@@ -84,9 +84,9 @@ detect_target_mode() {
         has_direct_terragrunt=true
     fi
 
-    if find "$TARGET_DIR" -mindepth 2 -type f \
+    if [[ -n "$(find "$TARGET_DIR" -mindepth 2 -type f \
         \( -name "terragrunt.hcl" -o -name "terragrunt.stack.hcl" \) \
-        ! -path "*/.terragrunt-cache/*" | grep -q .; then
+        ! -path "*/.terragrunt-cache/*" -print -quit)" ]]; then
         has_nested_terragrunt=true
     fi
 
@@ -251,7 +251,7 @@ validate_inputs() {
         if [[ $exit_code -eq 127 ]]; then
             print_warning "Input validation command not available"
             print_info "terragrunt hcl validate --inputs is a 1.x command; see scripts/preflight.py"
-        elif echo "$output" | grep -q "unknown command\|unknown flag"; then
+        elif grep -q "unknown command\|unknown flag" <<<"$output"; then
             print_warning "Input validation not supported in this Terragrunt version"
             print_info "terragrunt hcl validate --inputs is a 1.x command; see scripts/preflight.py"
         else
@@ -273,7 +273,7 @@ validate_terragrunt() {
     cd "$TARGET_DIR"
 
     # Check if .hcl files exist (exclude cache dirs to avoid false positives)
-    if ! find . -name "*.hcl" -type f ! -path "*/.terragrunt-cache/*" | grep -q .; then
+    if [[ -z "$(find . -name "*.hcl" -type f ! -path "*/.terragrunt-cache/*" -print -quit)" ]]; then
         print_error "No .hcl files found in $TARGET_DIR"
         return 1
     fi
@@ -309,7 +309,7 @@ validate_terragrunt() {
 
         # Compatibility fallback for Terragrunt variants where hcl validate
         # exists but does not accept --all.
-        if [[ "$mode" == "multi" ]] && echo "$output" | grep -qi "unknown flag.*--all"; then
+        if [[ "$mode" == "multi" ]] && grep -qi "unknown flag.*--all" <<<"$output"; then
             print_warning "Terragrunt does not support 'hcl validate --all'; falling back to single-command validation"
             if output=$(terragrunt hcl validate 2>&1); then
                 print_success "Terragrunt HCL syntax is valid (fallback path)"
@@ -321,7 +321,7 @@ validate_terragrunt() {
         # Command not found (127) or unknown command means a pre-1.0 Terragrunt.
         # Fall back to format check as a best-effort proxy — it at least catches
         # structural HCL errors even though it is not a pure syntax validator.
-        if [[ $hcl_exit -eq 127 ]] || echo "$output" | grep -q "unknown command"; then
+        if [[ $hcl_exit -eq 127 ]] || grep -q "unknown command" <<<"$output"; then
             print_warning "terragrunt hcl validate not available (1.x command), using format check as proxy"
             if terragrunt hcl fmt --check > /dev/null 2>&1 || terragrunt hcl format --check > /dev/null 2>&1; then
                 print_success "Terragrunt configuration syntax appears valid (format check passed)"
@@ -508,7 +508,7 @@ validate_dependencies() {
     cd "$TARGET_DIR"
 
     # Check if dependencies are properly configured
-    if find . -name "*.hcl" -type f ! -path "*/.terragrunt-cache/*" -exec grep -l "dependency" {} \; | grep -q .; then
+    if [[ -n "$(find . -name "*.hcl" -type f ! -path "*/.terragrunt-cache/*" -exec grep -q "dependency" {} \; -print -quit)" ]]; then
         print_success "Dependency blocks found in configuration"
 
         # `dag graph` is the 1.x name; `graph-dependencies` was the pre-1.0 one.
