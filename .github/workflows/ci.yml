@@ -329,7 +329,7 @@ jobs:
             # A PEP 723 shebang means the grader pins its own interpreter and
             # deps; run it through uv so that pin is honoured. Everything else
             # runs on the matrix Python, which is the point of the 3.9 leg.
-            if head -3 "$grader" | grep -q 'uv run --script'; then
+            if grep -q 'uv run --script' <<<"$(head -3 "$grader")"; then
               runner="uv run --script evals/grade.py"
             else
               runner="python3 evals/grade.py"

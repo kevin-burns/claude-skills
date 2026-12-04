@@ -98,8 +98,8 @@ jobs:
             # 2. Audio, or anything derived from a recording. The point of the skill is
             #    that recordings stay on the machine; one reaching a published repo is a
             #    disclosure, not a build defect.
-            if find . -name '*.mp3' -o -name '*.m4a' -o -name '*.wav' -o -name '*.mp4' \
-                    -o -name '*.aiff' -o -name '*.srt' -o -name '*.vtt' | grep -q .; then
+            if [ -n "$(find . \( -name '*.mp3' -o -name '*.m4a' -o -name '*.wav' -o -name '*.mp4' \
+                    -o -name '*.aiff' -o -name '*.srt' -o -name '*.vtt' \) -print -quit)" ]; then
               echo "::error::audio or transcript artefacts reached the mirror"; exit 1
             fi
             # 3. Every documented entry point must exist. The builder copies a tree; a
