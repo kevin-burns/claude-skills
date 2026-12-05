@@ -30,13 +30,18 @@ UV="$(command -v uv || ls "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homeb
 
 ## Choosing the model
 
-`--model` (`-m`) picks the model. **Default to `flash`; use `pro` only when the user asks for it or the job needs it.** Pro costs about four times as much per 1K image.
+`--model` (`-m`) picks the model. **Use `pro` for infographics, diagrams and photorealistic images, and whenever the user asks for Pro. Use `flash` for everything else.** Pro costs about four times as much per 1K image.
 
 | `--model` | Model ID | Use for | Price per image (paid tier) |
 |---|---|---|---|
-| `flash` (default) | `gemini-nano-banana-2.1` | Everyday generation and editing, text in images, diagrams | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K |
-| `pro` | `gemini-3-pro-image` | The user says "Pro" or "best quality"; final brand or logo assets; complex multi-step edits; many reference images | $0.134 at 1K or 2K, $0.24 at 4K |
+| `flash` (default) | `gemini-nano-banana-2.1` | Everyday generation and editing: concepts, illustrations, quick edits, drafts of an infographic before the Pro final | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K |
+| `pro` | `gemini-3-pro-image` | Infographics and diagrams; photorealistic images; the user says "Pro" or "best quality"; final brand or logo assets; complex multi-step edits; many reference images | $0.134 at 1K or 2K, $0.24 at 4K |
 | `lite` | `gemini-3.1-flash-lite-image` | Cheap, fast drafts and bulk variations. **1K only**; weak at multi-reference and multi-turn editing | $30 per 1M output image tokens (Google gives no per-image figure) |
+
+What a side-by-side test showed (one infographic and one photo per model, 1K, 2026-12-05):
+
+- All three rendered every requested infographic label correctly. Pro gave the strongest layout but **added labels nobody asked for** ("Current state", "Desired state"). Read every word of a Pro infographic before using it.
+- For the photo, Pro looked the most natural and Flash was close. Lite got the scene's geometry wrong: the cafe interior sat on the street side of the window, and a customer appeared both as a reflection and behind the glass. It also printed a **real newspaper's masthead** with gibberish body text, which breaks the no-brand-impersonation rule above. Do not use `lite` for final images that might contain signs, packaging or print.
 
 Prices are from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing), checked 2026-12-05; check there before quoting a cost. A full model ID beginning `gemini-` also works, so a new model needs no code change. Set `NANO_BANANA_MODEL=pro` to change the default for a session; `--model` still wins. The script prints the model it used: report it with the result.
 
