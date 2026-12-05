@@ -18,6 +18,16 @@ Merged and adapted (all MIT / public domain):
 - `blader/humanizer` (MIT) — soul/voice section and the self-audit loop.
 - `softaworks/agent-toolkit/writing-clearly-and-concisely` (MIT; orig. @joshuadavidthomas) — Strunk layer.
 - *The Elements of Style*, Strunk 1918 (public domain).
+- `danyuchn/asd-ste100-skill` (MIT, © 2026 Dustin Yuchen Teng) — STE mode: the split between
+  structural rules (applied) and lexical rules (advisory without the dictionary), the
+  Strict / flavoured strengths, protecting modal hedges, and several of `ste_check.py`'s
+  patterns. The rule text in `references/ste-mode.md` is rewritten, not copied, and
+  `ste_check.py` is a new ~200-line script, not their 3,700-line linter.
+- ASD-STE100 Simplified Technical English, Issue 9 (2025), is © ASD and a registered trademark.
+  It is free to request from asd-ste100.org but not free to redistribute, and ASD states it
+  grants no individual permissions. Nothing from the standard's text or its approved-word
+  dictionary is reproduced here, and this skill is not endorsed by or affiliated with ASD or
+  the STEMG.
 
 The two scripts under `scripts/` measure rather than judge — they print a rate and the source
 behind it, never a score or a threshold to write toward. Their features come from the

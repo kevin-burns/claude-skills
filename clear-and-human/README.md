@@ -25,7 +25,7 @@ questions covering fidelity, voice, patterns and substance, answered item by ite
 because the prose version was skippable and got skipped: in a graded set of ten outputs, six
 narrated running `fidelity_check.py` and one pasted its output.
 
-Two optional scripts do the parts a model cannot do reliably by reading:
+Three optional scripts do the parts a model cannot do reliably by reading:
 
 - **`scripts/register_report.py`** prints where a draft sits on two axes — PERSON (first- and
   second-person density) and STIFFNESS (contractions, analytic negation, demonstratives,
@@ -48,6 +48,15 @@ Two optional scripts do the parts a model cannot do reliably by reading:
   that invented a *register*, which nothing else did. With `--baseline`, a row marked
   **AWAY** means the rewrite ended up further from the author's own rate than the original
   was — a comparison of two distances, not a threshold.
+- **`scripts/ste_check.py`** backs **STE mode** (`references/ste-mode.md`), an opt-in strength
+  for runbooks, procedures, error messages and agent-facing instructions. It reports the
+  structural Simplified Technical English rule breaks you can point at: semicolons, sentences
+  over 20 or 25 words, phrasal verbs, marketing adjectives, actions written as nouns; and, as
+  advisory, passive voice, compound tenses and synonym rotation. It never flags a hedge — "may
+  have failed" is a claim about confidence — and it carries **no approved-word dictionary**:
+  ASD-STE100 is free to request but not free to redistribute, so the output is "STE-style",
+  never "compliant". Approach adapted from
+  [`danyuchn/asd-ste100-skill`](https://github.com/danyuchn/asd-ste100-skill) (MIT).
 
 ## "Isn't this just humanizer?"
 
@@ -144,7 +153,7 @@ mechanically. That is the whole difference.
 
 **Nothing for the writing itself** — the skill is prose all the way down.
 
-The two scripts are **standard library only**, so `uv run` or `python3` both work. **Python 3.12
+The three scripts are **standard library only**, so `uv run` or `python3` both work. **Python 3.12
 or newer** (`dict | None` in signatures is evaluated at import time, so 3.9 — which macOS still
 ships as `/usr/bin/python3` — fails at `--help`). Run them by absolute path so they work from any
 working directory:
@@ -153,6 +162,7 @@ working directory:
 uv run ~/.claude/skills/clear-and-human/scripts/register_report.py draft.md
 uv run ~/.claude/skills/clear-and-human/scripts/register_report.py --json draft.md
 uv run ~/.claude/skills/clear-and-human/scripts/fidelity_check.py draft.md rewrite.md
+uv run ~/.claude/skills/clear-and-human/scripts/ste_check.py --kind procedure runbook.md
 ```
 
 Flags worth knowing: `register_report.py` takes `--stance personal|impersonal|unset` and
@@ -164,7 +174,7 @@ proper nouns, off by default because without a POS tagger it is noisy on reorder
 
 Two suites, testing different things — both are needed and neither substitutes.
 
-- **`tests/`** — 92 pytest tests over the two scripts, green on Python 3.12 and 3.13.
+- **`tests/`** — 144 pytest tests over the three scripts, green on Python 3.12 and 3.13.
 - **`evals/`** — 11 behavioural cases, 47 assertions, testing whether the *prose instructions*
   produce good output. See `evals/README.md` for how to run them, what two runs found, and the
   three defects that survived both.

@@ -18,6 +18,13 @@ A writing skill in three layers: **construct** good prose (Strunk), **detect/sco
 
 If unclear, default to **Review** and offer the rewrite at the end.
 
+**STE mode** is an opt-in strength for Generate or Rewrite, not a fourth mode. Use it when the
+user asks for Simplified Technical English, STE, ASD-STE100 or a procedure nobody can misread,
+and only for runbooks, procedures, error messages, tool descriptions and agent-facing
+instructions. Read `references/ste-mode.md` first: it suspends rhythm variation and added voice,
+keeps every core rule below, and comes with `scripts/ste_check.py`. It carries STE's structural
+rules only, never ASD's dictionary, so never call the output ASD-STE100 compliant.
+
 ## Core rules (all modes, non-negotiable)
 
 1. **Never invent specifics to add texture.** No fabricated numbers, names, quotes, dates, or citations. If a draft is vague and a concrete example would help, flag it and leave a `[ADD SPECIFIC EXAMPLE]` placeholder. Sounding human never outranks being correct — this matters most in technical docs.
