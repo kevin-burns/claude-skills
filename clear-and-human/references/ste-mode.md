@@ -66,7 +66,7 @@ If the user does not say which, take it from the text type and say which you cho
 | Simple tenses | "We received the report." | "We have received the report." Exception below. |
 | No dropped words | Keep subject, verb and article | "Files not backed up lost" — which files? |
 | Short noun clusters | At most three nouns stacked | "fuel pump inlet valve assembly" — break it with a preposition |
-| Lists for sequences | Number three or more steps | A sequence buried in one sentence |
+| Lists for sequences | Number three or more steps. Bullet alternatives ("one of two causes"): they are not a sequence, and numbering them shows up as new numbers in `fidelity_check.py` | A sequence buried in one sentence |
 | One topic per paragraph | Six sentences or fewer | A paragraph that changes subject |
 | Warnings first | Start a safety step with the command or condition | Bury "unless the cluster is in maintenance" mid-sentence |
 

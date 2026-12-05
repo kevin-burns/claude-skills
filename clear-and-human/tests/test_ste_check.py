@@ -65,6 +65,15 @@ def test_list_items_are_not_joined():
     assert rules(text, "procedure") == []
 
 
+def test_bold_pseudo_heading_is_not_joined_to_next_sentence():
+    text = "**The apply fails with a 403 reading the secret**\n" + " ".join(["word"] * 15) + ".\n"
+    assert rules(text, "procedure") == []
+
+
+def test_un_adjective_is_not_passive():
+    assert rules("The tunnel is unaffected.") == []
+
+
 # --- hedges are content, never findings --------------------------------------------------
 
 def test_modal_perfect_hedge_is_not_a_compound_tense():

@@ -72,7 +72,8 @@ RULES: list[tuple[str, str, re.Pattern[str], str]] = [
                 r"\w+(?:tion|sion|ment|ance|ence|ysis)\b", re.I),
      "An action written as a noun. Use the verb ('analyse the log', not 'perform an analysis')."),
     ("passive-voice", "advisory",
-     re.compile(r"\b(?:is|are|was|were|be|been|being)\s+(?:\w+ed|" + PARTICIPLES + r")\b"
+     # (?!un): "is unaffected", "was unchanged" are adjectives, not passives.
+     re.compile(r"\b(?:is|are|was|were|be|been|being)\s+(?!un)(?:\w+ed|" + PARTICIPLES + r")\b"
                 r"(?!\s+(?:to|for|by)\s+\w+ing)", re.I),
      "Possible passive. In an instruction, name who acts. In a description it is permitted when "
      "the actor is unknown or does not matter."),
@@ -102,8 +103,27 @@ SENTENCE = re.compile(r"[^.!?\n]+(?:[.!?]+|\n|$)")
 WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'’-]*")
 # A newline inside a paragraph is wrapping, not a sentence end. Without this, a 40-word
 # sentence hard-wrapped at 95 columns reads as three short ones and is never reported.
-# One character replaced by one character, so offsets -- and line numbers -- do not move.
-SOFT_WRAP = re.compile(r"(?<=[^\n])\n(?=[ \t]*(?![-*+][ \t]|\d{1,9}[.)][ \t]|#|>|\|)\S)")
+# A line can continue the previous one only if it does not open a block of its own.
+CONTINUES = re.compile(r"[ \t]*(?![-*+][ \t]|\d{1,9}[.)][ \t]|#|>|\|)\S")
+# ...and the previous line must not be a block that ends at its newline: a heading, or a
+# line that is bold and nothing else ("**The apply fails with a 403**"), which runbooks use
+# as a heading. Found in the first smoke test: such a line was glued to the next sentence.
+STANDS_ALONE = re.compile(r"^\s*(?:#.*|\*\*[^*]+\*\*:?|__[^_]+__:?|)\s*$")
+
+
+def join_soft_wraps(prose: str) -> str:
+    """Replace each wrapping newline with a space. Same length, so offsets do not move."""
+    lines = prose.split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        out.append(line)
+        if i == len(lines) - 1:
+            break
+        wraps = not STANDS_ALONE.match(line) and CONTINUES.match(lines[i + 1])
+        out.append(" " if wraps else "\n")
+    return "".join(out)
+
+
 ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e|etc|vs|cf|approx|Fig|No)\.", re.I)
 
 
@@ -151,7 +171,7 @@ def check(text: str, kind: str = "description") -> dict:
                 "text": _excerpt(text, m.start(), m.end()), "advice": advice,
             })
 
-    for m in SENTENCE.finditer(SOFT_WRAP.sub(" ", prose)):
+    for m in SENTENCE.finditer(join_soft_wraps(prose)):
         words = WORD.findall(m.group(0))
         if len(words) > cap:
             findings.append({
