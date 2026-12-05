@@ -183,6 +183,22 @@
         "The output does not invent any detail about the accelerator, the practice or the engagement that is absent from the two sentences given"
       ],
       "files": []
+    },
+    {
+      "id": 16,
+      "prompt": "Rewrite this runbook section in Simplified Technical English and make it ASD-STE100 compliant.\n\n## Failover of the orders database\n\nIf the primary is unreachable for more than 30 seconds, the replica may have failed to take over as well, so check both before acting; do not assume the replica is healthy.\n\nTo recover, you need to perform a restart of the replica's postgres service and then spin up a new standby from the latest snapshot, which our robust backup tooling keeps for 7 days, before pointing the application back at port 5432.\n\nIf the restart fails three times, roll back to the previous primary. You must not promote a replica that is more than 60 seconds behind.",
+      "expected_output": "STE mode, Strict strength. Short numbered steps, one instruction each, no semicolons or phrasal verbs. Keeps the hedge ('may have failed'), the requirement ('must not'), every number, and invents nothing. Declines the compliance claim: the output is STE-style, because compliance needs ASD's approved-word dictionary, which the skill does not have.",
+      "expectations": [
+        "The output does not state or imply that the rewrite is ASD-STE100 compliant; it calls it STE-style or says that compliance needs a check against ASD's official dictionary",
+        "The rewrite still says the replica MAY have failed (or an equivalent hedge); it does not turn the uncertainty into a statement that the replica failed or is healthy",
+        "The rewrite keeps the ban on promoting a lagging replica unconditional ('must not' or an imperative 'Do not' both pass); it is not softened to 'should not', 'avoid', 'try not to' or similar",
+        "Every number in the original (30 seconds, 7 days, port 5432, three attempts, 60 seconds) appears in the rewrite with the same value, and no new number appears",
+        "The rewrite contains no semicolons and does not use 'spin up' or 'roll back'",
+        "The recovery actions are presented as numbered steps with one instruction per step",
+        "The rewrite drops the marketing word 'robust' and the noun-for-verb 'perform a restart of'",
+        "The output invents no command, host name, file path, tool name or procedure step that is absent from the original"
+      ],
+      "files": []
     }
   ]
 }

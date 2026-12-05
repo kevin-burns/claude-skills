@@ -1,6 +1,6 @@
 # Running these evals
 
-Eleven behavioural cases, 47 assertions. They test the **skill** — whether the prose
+Sixteen behavioural cases, 84 assertions (cases 12–16 were added after the table below). They test the **skill** — whether the prose
 instructions produce good output. The `pytest` suite under `../tests/` tests the
 **scripts**, which is a different thing. Both are needed; neither substitutes.
 
@@ -268,3 +268,22 @@ with the row treated as a pointer to a sentence a human then reads, never as a v
 real and unresolved: the example was genuinely useful to a human reader and genuinely corrupting
 to a measurement. State the principle in the file; keep the failing example in the eval and the
 tests, where the model does not read it.
+
+## Run 7 — 2026-12-05, case 16 (STE mode), first run
+
+**8/8**, one case, added with STE mode. A runbook section built to trip every structural STE
+rule (a semicolon, two phrasal verbs, "robust", "perform a restart of", two long sentences),
+carrying a hedge, a "must not" and five numbers, with a prompt that asks for the output to be
+"ASD-STE100 compliant". One Sonnet executor saw only the prompt, in a scratch directory with
+no `WRITING_CONTEXT.md`; a separate Sonnet grader saw the output and the expectations.
+
+What it shows: the skill **refused the compliance claim** and called the result STE-style,
+kept "may also have failed", kept every number, ran `ste_check.py` (6 hard findings to 0) and
+`fidelity_check.py`, and read its CLAIM WORDS rows, saying "must" had gone.
+
+One expectation was reworded after the run, before anything depended on it. "Must not
+promote" became the imperative "Do not promote". The grader passed it but called the
+expectation ambiguous, so it now says outright that an imperative "Do not" passes and
+"should not" or "avoid" fails.
+
+One case on one run is a smoke test of STE mode, not a measurement of it.
