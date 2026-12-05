@@ -52,7 +52,7 @@ Prices from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/
 | `--api-key` | `-k` | Gemini API key |
 | `--json-config` | `-j` | JSON file path or inline `{...}` string |
 | `--style-preset` | `-s` | Named style preset |
-| `--aspect-ratio` | `-a` | `1:1`, `4:3`, `16:9`, `9:16`, `3:2`, `2:3`, `4:5`, `3:4` |
+| `--aspect-ratio` | `-a` | `1:1`, `4:3`, `3:4`, `16:9`, `9:16`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1`. Sent to the API; `pro` does not support the last four |
 | `--photorealistic` | | Inject quality markers (8k, ultra-sharp, etc.) |
 | `--webp` | | Force WebP output |
 | `--quality` | | JPEG/WebP quality 1-100 (default 80) |
@@ -142,6 +142,8 @@ When combined with a `--style-preset`, the preset provides defaults and JSON ove
 
 The JSON configuration and style presets are **prompt-engineering layers**, not native API features. The structured config is serialized into natural-language prompt text before being sent to the Gemini API. For example, camera settings become `"Shot on DSLR Sony A7III 85mm, f/1.4, ISO 100"` appended to your prompt.
 
+The exceptions are the model, resolution and aspect ratio, which are real API parameters. An aspect ratio set in the JSON config is sent to the API too.
+
 WebP output is also a conversion layer -- the Gemini API returns PNG/JPEG, and PIL converts to WebP with configurable quality.
 
 ## Precedence Rules
@@ -165,7 +167,7 @@ nano-banana-pro-json/
   scripts/
     generate_image.py  # Main script
   tests/
-    test_model_choice.py  # Model aliases and the Lite 1K guard (no API calls)
+    test_model_choice.py  # Model aliases, the Lite 1K guard and per-model aspect ratios (no API calls)
 ```
 
 ## Relationship to nano-banana-pro

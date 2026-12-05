@@ -169,9 +169,11 @@ All fields are optional. Only include what you want to control.
 
 ## Aspect Ratio
 
-Use `--aspect-ratio` to guide composition (applied as prompt text, not API parameter):
+Use `--aspect-ratio` to set the output shape. The ratio goes to the API, which sets the real pixel size, and a short phrase is added to the prompt to guide composition.
 
-Choices: `1:1`, `4:3`, `16:9`, `9:16`, `3:2`, `2:3`, `4:5`, `3:4`
+Choices: `1:1`, `4:3`, `3:4`, `16:9`, `9:16`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9`, and the banner and strip ratios `1:4`, `4:1`, `1:8`, `8:1`.
+
+`pro` does not support `1:4`, `4:1`, `1:8` or `8:1`; the script refuses them before any API call, so switch to `flash` for a banner or strip. With no ratio, an edit keeps the input image's shape and a new image is square.
 
 ```bash
 uv run ~/.claude/skills/nano-banana-pro-json/scripts/generate_image.py \

@@ -200,7 +200,30 @@ ASPECT_RATIO_PROMPT = {
     "2:3": "2:3 tall portrait aspect ratio",
     "4:5": "4:5 portrait aspect ratio, ideal for social feed and e-commerce",
     "3:4": "3:4 portrait aspect ratio, product detail composition",
+    "5:4": "5:4 near-square landscape aspect ratio",
+    "21:9": "ultra-wide 21:9 panoramic aspect ratio",
+    "1:4": "very tall 1:4 vertical banner aspect ratio",
+    "4:1": "very wide 4:1 horizontal banner aspect ratio",
+    "1:8": "extremely tall 1:8 vertical strip aspect ratio",
+    "8:1": "extremely wide 8:1 horizontal strip aspect ratio",
 }
+
+# The ratio is sent to the API (ImageConfig.aspect_ratio), which sets the real pixel
+# size; the phrase above is only extra composition guidance in the prompt.
+# Pro refuses the four extreme ratios with 400 "Aspect ratio 1:8 is not supported for
+# this model" (measured 2026-12-05); flash and lite accept them.
+EXTREME_RATIOS = {"1:4", "4:1", "1:8", "8:1"}
+
+
+def check_aspect_ratio(ratio, model_id):
+    """Return an error message for a ratio this model cannot produce, else None."""
+    if ratio is None:
+        return None
+    if ratio not in ASPECT_RATIO_PROMPT:
+        return f"Unknown aspect ratio {ratio!r}: use one of {', '.join(ASPECT_RATIO_PROMPT)}"
+    if ratio in EXTREME_RATIOS and model_id == MODELS["pro"]:
+        return f"{model_id} does not support {ratio}; use --model flash or lite"
+    return None
 
 OUTPUT_FORMAT_MAP = {
     "png": ("PNG", ".png"),
@@ -426,7 +449,7 @@ def main():
     parser.add_argument(
         "--aspect-ratio", "-a",
         choices=list(ASPECT_RATIO_PROMPT.keys()),
-        help="Aspect ratio (applied as prompt guidance)",
+        help="Aspect ratio, sent to the API. 1:4, 4:1, 1:8 and 8:1 need --model flash or lite",
     )
     parser.add_argument(
         "--photorealistic",
@@ -464,11 +487,6 @@ def main():
         print("  2. Set GEMINI_API_KEY environment variable", file=sys.stderr)
         sys.exit(1)
 
-    # Import here after checking API key to avoid slow import on error
-    from google import genai
-    from google.genai import types
-    from PIL import Image as PILImage
-
     # Load and merge JSON config with preset
     json_config = {}
     if args.json_config:
@@ -480,6 +498,9 @@ def main():
     aspect_ratio = args.aspect_ratio
     if not aspect_ratio:
         aspect_ratio = config.get("output_settings", {}).get("aspect_ratio")
+    ratio_error = check_aspect_ratio(aspect_ratio, model_id)
+    if ratio_error:
+        parser.error(ratio_error)
 
     # Build enhanced prompt (CLI --prompt always wins over config prompt)
     base_prompt = args.prompt
@@ -493,6 +514,11 @@ def main():
     if output_path.suffix.lower() != format_ext:
         output_path = output_path.with_suffix(format_ext)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Import only once every input check has passed, so bad input fails fast
+    from google import genai
+    from google.genai import types
+    from PIL import Image as PILImage
 
     # Initialise client
     client = genai.Client(api_key=api_key)
@@ -542,7 +568,8 @@ def main():
             config=types.GenerateContentConfig(
                 response_modalities=["TEXT", "IMAGE"],
                 image_config=types.ImageConfig(
-                    image_size=output_resolution
+                    image_size=output_resolution,
+                    aspect_ratio=aspect_ratio,
                 ),
             ),
         )

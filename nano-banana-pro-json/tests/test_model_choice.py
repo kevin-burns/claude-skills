@@ -56,3 +56,36 @@ def test_lite_rejects_2k_before_any_api_call():
     )
     assert proc.returncode == 2
     assert "1K only" in proc.stderr
+
+
+# --- aspect ratio --------------------------------------------------------------------
+
+from generate_image import ASPECT_RATIO_PROMPT, check_aspect_ratio
+
+
+def test_no_ratio_is_fine():
+    assert check_aspect_ratio(None, MODELS["pro"]) is None
+
+
+def test_pro_refuses_extreme_ratios_and_flash_does_not():
+    for ratio in ("1:4", "4:1", "1:8", "8:1"):
+        assert "does not support" in check_aspect_ratio(ratio, MODELS["pro"])
+        assert check_aspect_ratio(ratio, MODELS["flash"]) is None
+        assert check_aspect_ratio(ratio, MODELS["lite"]) is None
+
+
+def test_pro_accepts_its_documented_ratios():
+    pro_ratios = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
+    assert all(check_aspect_ratio(r, MODELS["pro"]) is None for r in pro_ratios)
+    assert len(ASPECT_RATIO_PROMPT) == 14
+
+
+def test_unknown_ratio_from_json_config_is_rejected_before_any_api_call():
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPTS_DIR / "generate_image.py"),
+         "-p", "x", "-f", "x.png", "-k", "dummy",
+         "-j", '{"output_settings": {"aspect_ratio": "7:3"}}'],
+        capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode == 2
+    assert "Unknown aspect ratio" in proc.stderr
