@@ -7,12 +7,14 @@
 # ]
 # ///
 """
-Generate images using Google's Nano Banana Pro (Gemini 3 Pro Image) API.
+Generate images using Google's Nano Banana models (Gemini image API).
+Default model is Nano Banana 2.1 ("flash"); pass --model pro for Nano Banana Pro.
 
 Supports simple prompts, JSON configuration, style presets, and photorealistic enhancement.
 
 Usage:
     uv run generate_image.py --prompt "description" --filename "output.png"
+    uv run generate_image.py --prompt "description" --filename "output.png" --model pro
     uv run generate_image.py --prompt "description" --filename "output.png" --style-preset cinematic
     uv run generate_image.py --prompt "description" --filename "output.png" --json-config config.json
     uv run generate_image.py --prompt "description" --filename "output.png" --photorealistic --aspect-ratio 16:9
@@ -23,6 +25,40 @@ import json
 import os
 import sys
 from pathlib import Path
+
+# --- Models ---
+# Aliases for the Nano Banana family. Prices are Google's paid-tier per-image
+# equivalents from https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-05).
+MODELS = {
+    "flash": "gemini-nano-banana-2.1",     # everyday default: $0.0336 (1K), $0.0504 (2K), $0.113 (4K)
+    "pro": "gemini-3-pro-image",           # studio quality, reasoning: $0.134 (1K/2K), $0.24 (4K)
+    "lite": "gemini-3.1-flash-lite-image",  # fastest and cheapest; weak at multi-reference edits
+}
+DEFAULT_MODEL = "flash"
+# Resolutions a model refuses. Lite answers 2K and 4K with 400 INVALID_ARGUMENT
+# ("Image size 2K is not supported for this model"), measured 2026-12-05.
+ONLY_1K = {MODELS["lite"]}
+MODEL_ENV = "NANO_BANANA_MODEL"
+
+
+def resolve_model(choice=None, env=None):
+    """Return (alias_or_none, model_id).
+
+    Precedence: --model, then the NANO_BANANA_MODEL environment variable, then flash.
+    An alias maps to its ID; a full ID starting with "gemini-" passes through so a new
+    model needs no code change. Anything else raises ValueError.
+    """
+    env = os.environ if env is None else env
+    value = (choice or env.get(MODEL_ENV) or DEFAULT_MODEL).strip()
+    key = value.lower()
+    if key in MODELS:
+        return key, MODELS[key]
+    if key.startswith("gemini-"):
+        return None, value
+    raise ValueError(
+        f"Unknown model {value!r}: use one of {', '.join(MODELS)} or a full gemini-* model ID"
+    )
+
 
 # --- Style Presets ---
 
@@ -345,7 +381,14 @@ def determine_output_format(config: dict, filename: str, force_webp: bool = Fals
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate images using Nano Banana Pro (Gemini 3 Pro Image) with JSON control"
+        description="Generate images with the Nano Banana models (Gemini image API) with JSON control"
+    )
+    parser.add_argument(
+        "--model", "-m",
+        help=(
+            "flash (default, Nano Banana 2.1), pro (Nano Banana Pro), lite (Nano Banana 2 Lite), "
+            f"or a full gemini-* model ID. Default comes from {MODEL_ENV} if set"
+        ),
     )
     parser.add_argument(
         "--prompt", "-p",
@@ -403,6 +446,14 @@ def main():
     )
 
     args = parser.parse_args()
+
+    try:
+        model_alias, model_id = resolve_model(args.model)
+    except ValueError as e:
+        parser.error(str(e))
+
+    if model_id in ONLY_1K and args.resolution != "1K":
+        parser.error(f"{model_id} supports 1K only; use --model flash or pro for {args.resolution}")
 
     # Get API key
     api_key = get_api_key(args.api_key)
@@ -464,10 +515,14 @@ def main():
                     output_resolution = "2K"
                 else:
                     output_resolution = "1K"
+                if model_id in ONLY_1K:
+                    output_resolution = "1K"
                 print(f"Auto-detected resolution: {output_resolution} (from input {width}x{height})")
         except Exception as e:
             print(f"Error loading input image: {e}", file=sys.stderr)
             sys.exit(1)
+
+    print(f"Model: {model_alias + ' -> ' if model_alias else ''}{model_id}")
 
     # Build contents (image first if editing, prompt only if generating)
     if input_image:
@@ -482,7 +537,7 @@ def main():
 
     try:
         response = client.models.generate_content(
-            model="gemini-3-pro-image",
+            model=model_id,
             contents=contents,
             config=types.GenerateContentConfig(
                 response_modalities=["TEXT", "IMAGE"],

@@ -7,7 +7,7 @@ license: MIT
 
 # Nano Banana Pro JSON - Advanced Image Generation
 
-Generate and edit images using Google's Nano Banana Pro API with structured JSON control, style presets, and photorealistic enhancement.
+Generate and edit images using Google's Nano Banana models (Gemini image API) with structured JSON control, style presets, and photorealistic enhancement. Everyday work runs on Nano Banana 2.1; switch to Nano Banana Pro with `--model pro` when the job needs it.
 
 ## Usage
 
@@ -27,6 +27,18 @@ uv run ~/.claude/skills/nano-banana-pro-json/scripts/generate_image.py --prompt 
 UV="$(command -v uv || ls "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv 2>/dev/null | head -1)"
 "$UV" run ~/.claude/skills/nano-banana-pro-json/scripts/generate_image.py --prompt "..." --filename "..."
 ```
+
+## Choosing the model
+
+`--model` (`-m`) picks the model. **Default to `flash`; use `pro` only when the user asks for it or the job needs it.** Pro costs about four times as much per 1K image.
+
+| `--model` | Model ID | Use for | Price per image (paid tier) |
+|---|---|---|---|
+| `flash` (default) | `gemini-nano-banana-2.1` | Everyday generation and editing, text in images, diagrams | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K |
+| `pro` | `gemini-3-pro-image` | The user says "Pro" or "best quality"; final brand or logo assets; complex multi-step edits; many reference images | $0.134 at 1K or 2K, $0.24 at 4K |
+| `lite` | `gemini-3.1-flash-lite-image` | Cheap, fast drafts and bulk variations. **1K only**; weak at multi-reference and multi-turn editing | $30 per 1M output image tokens (Google gives no per-image figure) |
+
+Prices are from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing), checked 2026-12-05; check there before quoting a cost. A full model ID beginning `gemini-` also works, so a new model needs no code change. Set `NANO_BANANA_MODEL=pro` to change the default for a session; `--model` still wins. The script prints the model it used: report it with the result.
 
 ## Simple Mode
 
@@ -199,7 +211,7 @@ uv run ~/.claude/skills/nano-banana-pro-json/scripts/generate_image.py \
 
 ## Resolution
 
-The Gemini 3 Pro Image API supports three resolutions (uppercase K required):
+The `flash` and `pro` models support three resolutions (uppercase K required). `lite` supports 1K only: the script refuses 2K or 4K with `lite`, and caps an edit's auto-detected resolution at 1K.
 
 - **1K** (default) - ~1024px resolution
 - **2K** - ~2048px resolution
