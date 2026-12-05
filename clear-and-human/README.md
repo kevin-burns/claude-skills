@@ -1,7 +1,8 @@
 # clear-and-human
 
-> Construct, review, score and rewrite prose so it reads like a person wrote it — with two
-> standard-library scripts that measure register and check that a rewrite invented nothing.
+> Construct, review, score and rewrite prose so it reads like a person wrote it — with three
+> standard-library scripts that measure register, check that a rewrite invented nothing, and
+> check Simplified Technical English structure.
 > Part of [claude-skills](../README.md).
 
 ## What it does
@@ -19,6 +20,14 @@ scored report with every flag quoted verbatim and a concrete fix beside it.
 **Rewrite and restore** replaces flagged patterns, varies rhythm, restores contractions the
 draft expanded, and runs a self-audit that has to name what still reads as machine-written
 before the final version — not after it.
+
+**STE mode** is opt-in, for text where a wrong reading costs something: runbooks, procedures,
+error messages, tool descriptions, instructions another agent will act on. Ask for "Simplified
+Technical English", "STE", "ASD-STE100" or a procedure "nobody can misread". It applies the
+structural STE rules in two strengths — Strict (20-word sentences) for procedures,
+STE-flavoured (25 words) for descriptions — and suspends the voice and rhythm steps, which
+work against it. Fidelity checks still run, because shortening is where "must" becomes
+"should". Details in `references/ste-mode.md`.
 
 The self-audit ends on **`references/self-check.md`** — twenty-four numbered pass/fail
 questions covering fidelity, voice, patterns and substance, answered item by item. It exists
@@ -114,13 +123,16 @@ mechanically. That is the whole difference.
   impersonal draft are identical on person density. `register_report.py` takes `--stance` and
   prints `unset` if you do not pass one — it never guesses from the text.
 - **Read the flags, not the scores.** The scores are a summary; the quoted flags are the work.
-- **Run the two scripts when a draft reads formal and you can't say why.** `register_report.py`
+- **Run the register and fidelity scripts when a draft reads formal and you can't say why.** `register_report.py`
   will tell you which feature is doing it.
 - **Run `fidelity_check.py` on anything with numbers in it**, before publishing. It is the only
   mechanical check on the no-invention rule.
 - **Read its claim-word rows even when the number rows are clean.** They are where a rewrite
   quietly stops ranking, scoping or requiring something. The script names the word and quotes
   its sentence; deciding whether the claim survives without it is yours.
+- **Use STE mode for procedures, not posts.** On a blog or LinkedIn post its flat register
+  reads as a personality transplant. Run `ste_check.py --kind procedure` on the draft, then
+  `fidelity_check.py` on the rewrite.
 - **Scope self-measurement.** A section reporting a document's own numbers is part of that
   document, so writing it moves them. Measure "everything above this heading" and say so.
 
