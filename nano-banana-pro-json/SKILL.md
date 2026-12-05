@@ -1,7 +1,7 @@
 ---
 name: nano-banana-pro-json
 description: >-
-  Generate and edit raster images with Google's Nano Banana Pro (Gemini 3 Pro Image): create an image, or change an existing one ("change the background", "replace X with Y"). Covers logos and brand marks, product and marketing shots, hero images, ad creative, packaging mockups and illustrated infographics, with style presets, aspect ratios and WebP output. The default skill for generating or editing an image.
+  Generate and edit raster images with Google's Nano Banana models (Nano Banana 2.1 by default, Nano Banana Pro on request): create an image, or change an existing one ("change the background", "replace X with Y"). Covers logos and brand marks, product and marketing shots, hero images, ad creative, packaging mockups and illustrated infographics, with style presets, aspect ratios and WebP output. The default skill for generating or editing an image.
 license: MIT
 ---
 
