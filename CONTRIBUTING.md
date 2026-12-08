@@ -88,6 +88,7 @@ guarantee.
 |---|---|---|---|
 | [azadvertizer](./azadvertizer) | `azadv` | uv-or-python3 | stdlib-only; name avoids the `az` CLI |
 | [terraform-registry](./terraform-registry) | `tfreg` | `uv run python` or python3 | stdlib-only; name avoids the `terraform` CLI |
+| [tofu-registry](./tofu-registry) | `tofureg` | `uv run python` or python3 | stdlib-only; name avoids the `tofu` CLI |
 | [source-snapshot](./source-snapshot) | `srcsnap` | `uv run python` or python3 | stdlib-only |
 | [report-builder](./report-builder) | `rbuild` | uv-only | PEP 723 jinja2 dep — no python3 fallback |
 | [nano-banana-pro-json](./nano-banana-pro-json) | — (inline) | uv-only | PEP 723 google-genai/pillow deps |

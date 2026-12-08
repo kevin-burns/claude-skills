@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# LOCAL WORKING NOTES -- never published, to this repo or any mirror. Untracked is the
+# guarantee: a mirror is built from a clean CI checkout, so a file that is not tracked
+# cannot reach it either. Keep them on disk; keep them out of git.
+CLAUDE.md
+HANDOFF.md

@@ -94,6 +94,7 @@ haiku), `--verbose` to stream the trace, `--max-cost-usd` for a hard ceiling.
 | `docs-fork-library` | `c7search` | one API question, not a fact worth pinning |
 | `docs-fork-convert` | `markdown-converter` | local files, not a web source to snapshot |
 | `iac-fork-registry` | `terraform-registry` | "not writing config yet" rules out `terragrunt-skill` |
+| `iac-fork-tofu` | `tofu-registry` | same question as `iac-fork-registry`; only "OpenTofu" separates the two registry skills |
 | `negative-no-skill` | **nothing** | see below |
 
 **`writing-fork-persuasive` is the sharpest case in the set** and was written to be

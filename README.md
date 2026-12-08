@@ -2,7 +2,7 @@
 
 ![claude-skills banner](images/banner.webp)
 
-Thirty-two [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
+Thirty-three [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
 kept public so they can be versioned and shared. A skill is a directory with a `SKILL.md`;
 some bundle scripts, evals or reference files. A **subagent** is a different thing: a separate
 assistant, with its own tools and model, that the main session hands a self-contained job to
@@ -33,8 +33,8 @@ Three ways in. Pick by whether you want **all of them or one**, and **a snapshot
 
 | | you get | updates |
 |---|---|---|
-| **Claude Code plugin** | all 32 skills + 9 subagents | `/plugin marketplace update`, deliberate |
-| **Codex plugin** | all 32 skills | `codex plugin marketplace update`, deliberate |
+| **Claude Code plugin** | all 33 skills + 9 subagents | `/plugin marketplace update`, deliberate |
+| **Codex plugin** | all 33 skills | `codex plugin marketplace update`, deliberate |
 | **Symlink** | whichever you pick | instant — it is a live link to this repo |
 
 ### Claude Code — the whole set
@@ -67,7 +67,7 @@ ln -s "$(pwd)/agents/fact-verifier.md" ~/.claude/agents/fact-verifier.md
 
 Symlinking keeps this repo the single source of truth — edits here are picked up immediately.
 Take this path if you're editing the skills as well as using them, or if you want two of them
-rather than thirty-two.
+rather than thirty-three.
 
 [OpenCode](https://opencode.ai/docs/skills/) needs no separate step: it already scans
 `~/.claude/skills/` and `~/.agents/skills/`, so a symlink made for either of the others is
@@ -100,7 +100,7 @@ instead.
 - **It copies.** A plugin install is a snapshot in the harness's cache, not a live link.
   Editing this repo afterwards changes nothing until you update.
 - **It costs context.** Every skill's description loads in every session so the model can
-  decide when to reach for one — about **5.6k tokens always-on** for the full set, before any
+  decide when to reach for one — about **5.8k tokens always-on** for the full set, before any
   skill fires. `claude plugin details claude-skills` prints the per-skill breakdown. If you
   want two or three of these, symlink those instead.
 
@@ -108,7 +108,7 @@ instead.
 
 Three of these skills also live in a repo of their own, published from here on every merge.
 The reason is audience: someone looking for a Ghost publishing tool or a Terragrunt reference
-is not going to find it inside one person's collection of thirty-two skills, and the competing
+is not going to find it inside one person's collection of thirty-three skills, and the competing
 tools for both are standalone. Each mirror is a working plugin in its own right.
 
 | skill | repo | who it is for |
@@ -183,6 +183,7 @@ Reference-grade answers about tools whose docs are large and change often.
 |---|---|---|
 | [terragrunt-skill](./terragrunt-skill) | Generate, validate, review, and debug Terragrunt 1.x configs (units, stacks, `autoinclude`, CAS, dependencies, AWS/Azure/GCP backends) — gates each feature by the Terragrunt version it landed in (through v1.2.0) and checks your installed build with `scripts/preflight.py`, incl. Azure backend gotchas and running only changed units at scale | nothing for the review itself; the bundled `scripts/validate.sh` drives `terragrunt` 1.x, plus `tflint` and `trivy` when present |
 | [terraform-registry](./terraform-registry) | Provider-agnostic CLI to search/inspect the Terraform Registry via its JSON API (no scraping) | [Terraform Registry](https://registry.terraform.io) API |
+| [tofu-registry](./tofu-registry) | Search the OpenTofu Registry and read module inputs/outputs or a resource's documented arguments, with no `tofu` CLI (docs-derived fields, never an inferred type) | [OpenTofu Registry](https://registry.opentofu.org) docs API |
 | [azadvertizer](./azadvertizer) | Offline lookups over Azure Policy / Initiative / RBAC-Role metadata + cross-references, Entra roles, API permissions and resource-type API versions | [AzAdvertizer](https://www.azadvertizer.net) skill data file + index (JSON) |
 
 ### Engineering workflow
@@ -317,6 +318,7 @@ Several agents ship a deterministic behavioral eval under `agents/<name>/evals/`
 - **spec-ready** — **nothing to install**: Python 3.12+ standard library (`uv run` or `python3`). With the `claude` CLI on `PATH` it verifies each item with a headless Haiku call (no tools, no saved session; about 0.15 US cents per call when measured on 2026-11-11); without it, the agent dispatches a subagent. A local Ollama model can be added as a second opinion through two environment variables, and an opt-in hook can block spec writes until the gate passes.
 - **spec-to-tickets** — **nothing to install**: Python 3.12+ standard library (`uv run` or `python3`), no model, no network. Installed beside spec-ready (as in this collection), it checks your overrides against your own words in the session transcript; without it they are recorded as attested.
 - **terraform-registry** — Python 3 (stdlib only). `search`/`inspect-module` need only network access; `inspect-resource`/`refresh-schema` additionally need the `terraform` CLI.
+- **tofu-registry** — **nothing to install**: Python 3.11+ standard library (`uv run` or `python3`) and network access to `api.opentofu.org`. No `tofu` CLI: resource fields come from the registry's provider documentation, not a schema dump.
 - **terragrunt-skill** — works as static review with no tooling; the bundled `scripts/validate.sh` uses `terragrunt` (1.x), plus optional `tflint` and `trivy` if present. `scripts/detect_custom_resources.py` runs on Python 3.
 - **transcribe-summarize** — `ffmpeg` and `ffprobe` on PATH (`brew install ffmpeg`, `winget install Gyan.FFmpeg`, `sudo apt install ffmpeg`). Everything else is standard library. Each backend brings its own dependency and only when you pick it, so installing the skill does not drag in every engine: `'mlx-whisper>=0.4.2'` (Apple Silicon, the default there), `'faster-whisper>=1.2'` (the default everywhere else), `'parakeet-mlx'` (opt-in). The network backends — Groq, OpenAI and ElevenLabs Scribe — need **no package at all** (stdlib HTTPS) and read their key from `GROQ_API_KEY` / `OPENAI_API_KEY` / `ELEVENLABS_API_KEY`, never from a flag. They are never selected automatically and state the provider, size, duration and cost before sending. Optional: a Chrome, Chromium or Edge binary for the notes PDF — without one you get the HTML and a plain message, not a failure.
 - **travel-planning** — none to plan (pure instructions). Uses web search, if available, to ground cost estimates in typical/seasonal prices; degrades to a labeled estimate if a lookup fails. Optional: `report-builder` for an HTML version. It never books or reads live fares — see its [README](./travel-planning/README.md).
