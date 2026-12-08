@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import datetime as dt
 import difflib
 import hashlib
 import http.client
@@ -38,7 +39,6 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
-from datetime import UTC, datetime
 from pathlib import Path
 
 API_HOST = "api.opentofu.org"
@@ -87,16 +87,18 @@ class RegistryError(Exception):
 # ---------- I/O: the only part that touches the network or the disk ----------
 
 def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _age_hours(retrieved_at: str | None) -> float | None:
+def _age_hours(retrieved_at) -> float | None:
+    if not isinstance(retrieved_at, str):  # a damaged cache entry: age unknown, not a crash
+        return None
     try:
-        then = datetime.strptime(retrieved_at or "", "%Y-%m-%dT%H:%M:%SZ").replace(
-            tzinfo=UTC)
+        then = dt.datetime.strptime(retrieved_at, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=dt.UTC)
     except ValueError:
         return None
-    age = (datetime.now(UTC) - then).total_seconds() / 3600
+    age = (dt.datetime.now(dt.UTC) - then).total_seconds() / 3600
     return age if age >= 0 else None  # a timestamp in the future is not trusted as fresh
 
 
@@ -152,7 +154,7 @@ class Fetcher:
         # A run killed between writing a temp file and renaming it leaves the temp file
         # behind. Ones older than an hour cannot belong to a live writer.
         try:
-            cutoff = datetime.now(UTC).timestamp() - 3600
+            cutoff = dt.datetime.now(dt.UTC).timestamp() - 3600
             for t in cache_dir.glob("*.tmp"):
                 if t.stat().st_mtime < cutoff:
                     t.unlink(missing_ok=True)
@@ -1255,7 +1257,7 @@ def cmd_inspect_resource(args) -> int:
                     "--type provider)", EXIT_USAGE)
         check_filter(args.filter)
         version = norm_version(args.version)
-        check_version(version, repr(args.version))
+        check_version(version, args.version)
         check_names(args.resource, *provider.split("/"), *([version] if version else []))
         # The unversioned index carries the registry's notices (deprecation and the like),
         # so it is read even when a version is given. Its failure never fails the lookup.
@@ -1457,6 +1459,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    if not hasattr(dt, "UTC"):  # datetime.UTC is new in 3.11; older Pythons stop here
+        sys.stderr.write(f"tofu_registry.py needs Python 3.11 or later; this is "
+                         f"{sys.version.split()[0]} ({sys.executable})\n")
+        return EXIT_USAGE
     args = build_parser().parse_args(argv)
     if not str(args.cache_dir).strip():
         return fail(args.command, RegistryError("--cache-dir is empty; give a directory "

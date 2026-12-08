@@ -127,11 +127,13 @@ HOLDOUT set of 17 more it had never seen (2026-12-08):
 | DEV (tuned on) | 2,179 | 72 (3.2%) | 151 |
 | HOLDOUT (unseen) | 1,770 | 64 (3.5%) | 12 |
 
-So roughly **1 field in 30 has a wrong block or is not in the schema, with no warning**.
-Most docs were clean (gitlab, github, azuredevops, kubernetes, cloudflare: 0). The misses
-cluster in a few providers with unusual layouts (spotinst, vault, google, linode). About 5% of
-correct fields are flagged `uncertain` unnecessarily. **No warning is not proof.** When the
-answer matters, use `--schema`.
+These figures apply to these 35 resources only. **They are not a general error rate.** A
+black-box test the same day compared nesting-heavy resources with its own script and found,
+with no warning: 77 of 158 fields in the two github ruleset resources, 56 of 421 in 12 linode
+resources, and 0 of 81 in random and tls. The worst cases are nested blocks described under
+headings or sentences. `placement: certain` means the doc's own field list backs the path,
+not that the path is right. **No warning is not proof.** When the block, the type or
+Required matters, use `--schema`.
 
 ## Caching
 

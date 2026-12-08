@@ -1151,3 +1151,10 @@ def test_attributes_subheading_under_a_block_heading_exports_fields():
     doc = tr.parse_resource_doc(md)
     assert ("pool", "uid") in {(f["block"], f["name"]) for f in doc["attributes"]}
     assert ("pool", "zone") in {(f["block"], f["name"]) for f in doc["arguments"]}
+
+
+@pytest.mark.parametrize("stamp", [12345, [1], {"a": 1}, True, 1.5])
+def test_non_string_retrieved_at_is_not_a_crash(tmp_path, capsys, stamp):
+    _seed(tmp_path, "providers/hashicorp/aws/index.json", AWS_INDEX, stamp)
+    rc, out = run_live(tmp_path, capsys, "--offline", "versions", "hashicorp/aws")
+    assert rc == 0 and out["ok"]
