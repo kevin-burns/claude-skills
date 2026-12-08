@@ -1,7 +1,7 @@
 ---
 name: terraform-registry
 description: >-
-  Search and inspect the Terraform Registry through its JSON API for any provider (AWS, azurerm, google, Kubernetes, GitLab and others): find modules by keyword, read a module's inputs, outputs and versions, or a resource type's attributes, without scraping pages. Use whenever current Terraform module or provider facts are needed for writing or reviewing IaC. OpenTofu Registry lookups are tofu-registry.
+  Search and inspect the Terraform Registry through its JSON API for any provider (AWS, azurerm, google, Kubernetes, GitLab and others): find modules by keyword, read a module's inputs, outputs and versions, or a resource's or data source's attributes and nested blocks, without scraping pages. Use whenever current Terraform module or provider facts are needed for writing or reviewing IaC. OpenTofu Registry lookups are tofu-registry.
 license: MIT
 ---
 
@@ -47,7 +47,7 @@ directly, which is the entire point.
 | You want | Source | Command |
 |---|---|---|
 | Find a module / its inputs, outputs, versions | Registry **v1 JSON API** (provider-agnostic) | `search`, `inspect-module` |
-| A resource type's attributes (e.g. `aws_s3_bucket`) | **`terraform providers schema -json`** dump (the registry API does **not** serve schemas) | `refresh-schema`, then `inspect-resource` |
+| A resource's or data source's attributes and nested blocks (e.g. `aws_s3_bucket`) | **`terraform providers schema -json`** dump (the registry API does **not** serve schemas) | `refresh-schema`, then `inspect-resource` |
 
 The module side works for any provider with no special-casing — the provider is just a
 path/query parameter. The resource-schema side needs the `terraform` CLI once to cache a
@@ -70,14 +70,45 @@ tfreg inspect-module Azure/avm-res-keyvault-vault/azurerm --fields meta,outputs
 # A submodule, in Terraform's own // syntax; `--fields meta` lists the submodule paths.
 tfreg inspect-module 'terraform-aws-modules/eks/aws/21.30.2//modules/karpenter' --fields inputs
 
-# Resource attributes (needs a cached schema first):
-tfreg refresh-schema --provider google --namespace hashicorp
+# Resource schemas (cache one first; give namespace/name for non-hashicorp providers):
+tfreg refresh-schema --provider hashicorp/google
+tfreg refresh-schema --provider hetznercloud/hcloud --version 1.49.0
 tfreg inspect-resource google_storage_bucket --filter name~location
+tfreg inspect-resource kubernetes_deployment --block spec.template.spec.container
+tfreg inspect-resource hcloud_servers --data-source
 ```
+
+Global options (`--format`, `--offline`, `--refresh`, `--cache-dir`, `--max-age-hours`,
+`--host`) work before or after the subcommand.
+
+### Resource schemas
+
+- **Nested blocks are included.** `attributes` lists every attribute, each with `block`: the
+  dotted path of the block it sits in (`null` = top level). `blocks` lists every nested block
+  with its nesting mode and `min_items`/`max_items` (`required` is `min_items >= 1`). Nested
+  attributes (plugin-framework providers) have type `nested <mode>` and their children are
+  listed under them. `--block <path>` keeps only what sits directly in that block; `--block ''`
+  keeps the top level. An unknown block is a usage error that lists the real ones.
+- **`--data-source`** reads the data source of that name instead of the resource.
+- **Providers are cached per namespace** (`schemas/<namespace>__<name>.json`), so
+  `bpg/proxmox` and `telmate/proxmox` can both be cached. `refresh-schema --provider` takes
+  `namespace/name`; a bare name means `hashicorp/<name>`. If terraform cannot find it, its
+  own hint ("Did you intend to use hetznercloud/hcloud?") is in the error.
+- **The provider version is recorded** from the lock file terraform writes, and shown in
+  the output and provenance. `--version` pins it. A schema cached before this change has no
+  version and says so in a warning; refresh it.
+- **Inference.** Without `--provider`, the resource prefix names the provider (`hcloud_server`
+  -> `hcloud`) and any cached namespace for that name is used. If two namespaces are cached
+  under one name, that is an error asking for `namespace/name`.
+- `refresh-schema` needs `--provider`, the network and the `terraform` CLI (or
+  `TERRAFORM_BIN`); it refuses `--offline`. It downloads the provider binary, which for the
+  large cloud providers is big.
 
 ### Token-efficiency levers
 - `--fields inputs,outputs,versions,meta` — return only the sections you need.
-- `--filter name~<substr>` — keep only inputs/outputs/attributes whose name matches.
+- `--filter name~<substr>` (or a bare substring) — keep only items whose name matches.
+  Anything else (`name=x`, `type~x`, an empty filter) is a usage error, as is an unknown
+  `--fields` name.
 - These run **locally on the fetched payload**, so you pay tokens only for the slice.
 
 ## Determinism & caching (the source-snapshot pattern)
@@ -97,6 +128,14 @@ Every fetch is written to an on-disk snapshot cache (`--cache-dir`, default
 - `--refresh` — bypass the cache and re-fetch (then re-cache).
 - Pin behavior by inspecting a specific version (`.../aws/5.8.1`) and committing the cached
   payload — that snapshot becomes a stable, citable fact. See the `source-snapshot` skill.
+  A version must be `MAJOR.MINOR.PATCH` with no leading `v` (the registry 404s on `v5.8.1`).
+- A damaged cache file is ignored and re-fetched (or, `--offline`, treated as a miss). If
+  the cache cannot be written the live answer still comes back, with a warning.
+- Module `required` is the registry's own reading of the module. A black-box check found an
+  input whose `variables.tf` has `default = null` listed as required, so for a surprising
+  required input, read the module source.
+- `counts` in `inspect-module` holds both what is shown after `--filter` (`inputs`,
+  `outputs`) and what the module has (`inputs_total`, `outputs_total`).
 
 ## Output contract
 
@@ -109,8 +148,9 @@ Every fetch is written to an on-disk snapshot cache (`--cache-dir`, default
   "warnings": [], "error": null }
 ```
 
-`--format text` (default) is human-readable. Exit codes: `0` ok · `1` not-found · `2`
-usage · `3` network/registry error. On error with `--format json`, `ok` is `false` and
+`--format text` (default) is human-readable. Exit codes: `0` ok · `1` not-found (including
+`--offline` with nothing cached) · `2` usage · `3` network, registry, terraform or local I/O
+error. It needs Python 3.11 or later; an older Python gets a one-line message and exit 2. On error with `--format json`, `ok` is `false` and
 `error` carries `{message, code}`.
 
 ## How it fits the fleet
@@ -126,5 +166,5 @@ usage · `3` network/registry error. On error with `--format json`, `ok` is `fal
 ## Scope
 
 This is the generic registry client only. It does not edit code, write Terraform, or
-apply anything — it reads the registry and returns facts. Tests: `evals/` (offline,
-deterministic, multi-provider) — `cd evals && uv run python grade.py`.
+apply anything — it reads the registry and returns facts. Tests, both offline: `evals/`
+(`cd evals && uv run python grade.py`) and `uv run --with pytest python -m pytest tests -q`.

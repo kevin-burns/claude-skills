@@ -15,6 +15,7 @@ GitLab, OpenStack, Kubernetes and the rest are just a path or query parameter.
 tfreg search vpc --provider aws --limit 5
 tfreg inspect-module terraform-aws-modules/vpc/aws --fields inputs --filter name~cidr
 tfreg inspect-resource google_storage_bucket --filter name~location
+tfreg inspect-resource kubernetes_deployment --block spec.template.spec.container
 ```
 
 `--fields` and `--filter` run on the *already-fetched* payload, so you pay tokens only for
@@ -33,10 +34,18 @@ Submodules use Terraform's `//` syntax (`.../eks/aws/21.30.2//modules/karpenter`
 | You want | Where it comes from | Command |
 |---|---|---|
 | A module's inputs, outputs, versions | Registry **v1 JSON API** | `search`, `inspect-module` |
-| A resource type's attributes (`aws_s3_bucket`) | **`terraform providers schema -json`** | `refresh-schema`, then `inspect-resource` |
+| A resource's or data source's attributes and nested blocks (`aws_s3_bucket`) | **`terraform providers schema -json`** | `refresh-schema`, then `inspect-resource` |
 
 The registry API does **not** serve resource schemas. That half needs the `terraform` CLI
-once per provider to populate the cache; afterwards lookups are offline.
+once per provider to populate the cache; afterwards lookups are offline. Every field
+carries the dotted path of the nested block it belongs to, and the cached schema records
+the provider version. Providers are cached per namespace: pass `namespace/name`
+(`hetznercloud/hcloud`) for anything outside `hashicorp`.
+
+**Fixed 2026-12-08:** before this, `inspect-resource` returned only top-level attributes and
+silently dropped every nested block (`kubernetes_deployment` showed 2 fields and no `spec`).
+An answer about a nested argument from an earlier version of this tool should be checked
+again.
 
 ## What it does NOT do
 
@@ -50,7 +59,7 @@ once per provider to populate the cache; afterwards lookups are offline.
 
 ## Requirements
 
-- `uv` preferred, but the script is stdlib-only so `python3` works identically.
+- Python 3.11 or later. `uv` preferred, but the script is stdlib-only so `python3` works too.
 - The `terraform` CLI, **only** for `refresh-schema` — the module side needs nothing.
 - Network access on first fetch of any given payload; everything after that can be
   `--offline`.
@@ -64,7 +73,7 @@ repo, where a relative path silently fails to resolve. [`SKILL.md`](./SKILL.md) 
 `--format json` emits a stable envelope with a `provenance` block carrying `source_url`,
 `source_kind`, `retrieved_at` and whether the answer came from cache — so a fact can be
 cited rather than asserted. `--format text` (the default) is for humans. Exit codes:
-`0` ok, `1` not found, `2` usage, `3` network or registry error.
+`0` ok, `1` not found, `2` usage, `3` network, registry, terraform or local error.
 
 ## How it fits
 
@@ -73,4 +82,5 @@ payloads *are* snapshots — and a citable source for fact-checking IaC claims. 
 behaviour by inspecting a specific version (`.../aws/5.8.1`) and committing the cached
 payload; that snapshot becomes a stable, quotable fact.
 
-Tests: `cd evals && uv run python grade.py` — offline, deterministic, multi-provider.
+Tests, both offline: `cd evals && uv run python grade.py` and
+`uv run --with pytest python -m pytest terraform-registry/tests -q`.
