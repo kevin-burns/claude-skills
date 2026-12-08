@@ -1158,3 +1158,31 @@ def test_non_string_retrieved_at_is_not_a_crash(tmp_path, capsys, stamp):
     _seed(tmp_path, "providers/hashicorp/aws/index.json", AWS_INDEX, stamp)
     rc, out = run_live(tmp_path, capsys, "--offline", "versions", "hashicorp/aws")
     assert rc == 0 and out["ok"]
+
+
+def test_values_with_capitals_or_digits_are_not_fields():
+    md = ("## Argument Reference\n\n* `role` - (Optional) The role. One of:\n"
+          "  * `RepositoryRole` - A role.\n  * `10` - Ten.\n* `size` - (Optional) Size.\n")
+    names = {f["name"] for f in tr.parse_resource_doc(md)["arguments"]}
+    assert names == {"role", "size"}
+
+
+def test_absolute_path_headings_and_linked_names_and_two_name_headings():
+    md = ("## Argument Reference\n\n* [`inbound`](#inbound) - (Optional) In rules.\n"
+          "* [`outbound`](#outbound) - (Optional) Out rules.\n* `rules` - (Required) Rules.\n\n"
+          "### inbound and outbound\n\n* `action` - (Required) Accept or drop.\n\n"
+          "### Rules\n\n#### rules.merge_queue\n\n* `max_entries` - (Optional) Limit.\n\n"
+          "#### bypass_actors\n\n* `actor_id` - (Optional) Who.\n")
+    w = _where(tr.parse_resource_doc(md))
+    assert (None, "inbound") in w and (None, "outbound") in w
+    assert ("inbound", "action") in w and ("outbound", "action") in w
+    assert ("rules.merge_queue", "max_entries") in w           # not rules.rules.merge_queue
+    assert ("bypass_actors", "actor_id") in w                    # absolute, not rules.bypass_actors
+
+
+def test_unresolved_heading_is_uncertain_but_category_heading_is_not():
+    md = ("## Argument Reference\n\n### Top Level Block\n\n* `name` - (Required) Name.\n\n"
+          "### Mystery Thing\n\n* `knob` - (Optional) A knob.\n")
+    w = _where(tr.parse_resource_doc(md))
+    assert w[(None, "name")]["placement"] == "certain"
+    assert w[(None, "knob")]["placement"] == "uncertain"

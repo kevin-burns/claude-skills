@@ -102,12 +102,13 @@ confirm the name, and its URL is in `provenance.doc_url`.
   (`(Required)`, `**Required**`, `(string: <required>)`). Otherwise it is `null`: "the doc does
   not say", not "optional". `flags` holds the doc's own words. `computed` is true for Computed
   or Read-Only. Measured against the schema, 2.4% of the docs' own Required/Optional flags
-  are wrong (73 of 3,063): the parser reports the doc faithfully, and the doc is mistaken.
+  are wrong (80 of 3,369): the parser reports the doc faithfully, and the doc is mistaken.
 - **`block`** is the dotted path of the nested block. **`block_source`** says what placed it:
   `indent`, `name_path` (the doc wrote `a.b` in the name), `schema_heading` ("Nested Schema
   for `a.b`"), `heading` (a backticked heading, with heading levels giving the path),
   `heading_text` (an unmarked heading such as "Network Block" naming a block the doc
-  declares), `sentence` ("A `x` block supports"), or `other_section`.
+  declares), `sentence` ("A `x` block supports"), `other_section`, or `unresolved_heading`
+  (under a heading that names no block the doc lists; always `uncertain`).
 - **`placement`** is `certain` when the doc's own listing backs the path (for `a.b`, the doc
   lists `a` at the top level and `b` inside `a`) and `uncertain` when it does not. Uncertain
   fields bring a warning. Treat them as "this field exists, its block is a guess" and check
@@ -119,18 +120,19 @@ confirm the name, and its URL is in `provenance.doc_url`.
 ### How good docs mode is, measured
 
 `scripts/schema_check.py` compares docs-mode output with `tofu providers schema -json` for the
-same version. The parser was tuned on a DEV set of 18 resources and then measured once on a
-HOLDOUT set of 17 more it had never seen (2026-12-08):
+same version. The parser was tuned on a DEV set of 25 resources and measured on a HOLDOUT set
+of 17 it was never tuned on (2026-12-08):
 
 | | fields placed right | wrong and **not** flagged | wrong but flagged `uncertain` |
 |---|---|---|---|
-| DEV (tuned on) | 2,179 | 72 (3.2%) | 151 |
-| HOLDOUT (unseen) | 1,770 | 64 (3.5%) | 12 |
+| DEV (tuned on) | 2,555 | 79 (3.0%) | 157 |
+| HOLDOUT (not tuned on) | 1,770 | 51 (2.8%) | 24 |
 
-These figures apply to these 35 resources only. **They are not a general error rate.** A
-black-box test the same day compared nesting-heavy resources with its own script and found,
-with no warning: 77 of 158 fields in the two github ruleset resources, 56 of 421 in 12 linode
-resources, and 0 of 81 in random and tls. The worst cases are nested blocks described under
+These figures apply to these 42 resources only (23 had no silent defect). **They are not
+a general error rate.** A black-box test the same day compared nesting-heavy resources with
+its own script and found, with no warning: 77 of 158 fields in the two github ruleset
+resources, 56 of 421 in 12 linode resources, and 0 of 81 in random and tls. Those layouts
+were then fixed and 7 of those resources added to DEV (the github rulesets: 10 left). The worst cases are nested blocks described under
 headings or sentences. `placement: certain` means the doc's own field list backs the path,
 not that the path is right. **No warning is not proof.** When the block, the type or
 Required matters, use `--schema`.

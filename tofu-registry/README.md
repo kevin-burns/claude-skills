@@ -66,28 +66,32 @@ It needs `tofu` on `PATH` (or `TOFU_BIN`). It downloads the provider binary into
 one time.
 
 **Measured on 2026-12-08** with `scripts/schema_check.py`. This script compares the
-docs-mode output with the real schema, field by field. We tuned the parser on 18 resources
-(DEV). Then we measured it one time on 17 resources that it did not see before (HOLDOUT):
+docs-mode output with the real schema, field by field. We tuned the parser on 25 resources
+(DEV). We measured it on 17 resources that we did not tune on (HOLDOUT):
 
 | | placed right | wrong, no warning | wrong, flagged `uncertain` |
 |---|---|---|---|
-| DEV | 2,179 | 72 (3.2%) | 151 |
-| HOLDOUT | 1,770 | 64 (3.5%) | 12 |
+| DEV | 2,555 | 79 (3.0%) | 157 |
+| HOLDOUT | 1,770 | 51 (2.8%) | 24 |
 
-These figures apply to these 35 resources only. They are not a general error rate. The
+These figures apply to these 42 resources only. They are not a general error rate. The
 error rate depends on the doc layout:
 
-- 16 of the 35 docs had no wrong fields without a warning.
+- 23 of the 42 docs had no wrong fields without a warning.
 - A black-box test on the same day used its own comparison script on resources with much
-  nesting. It found these wrong fields without a warning:
+  nesting. Before the fixes, it found these wrong fields without a warning:
   - `github_repository_ruleset` and `github_organization_ruleset`: 77 of 158 fields
   - 12 linode resources: 56 of 421 fields
   - 5 random and tls resources: 0 of 81 fields
 
+  We fixed the parser for these layouts and added 7 of these resources to DEV. After the
+  fixes, the two github resources had 10 wrong fields without a warning. Do not use the
+  DEV figures as an error rate for these resources, because we tuned on them.
+
 `placement: certain` means that the doc's own field list supports the block. It does not
 mean that the block is correct.
 
-A different problem: 73 of 3,063 Required/Optional flags (2.4%) are wrong **in the docs
+A different problem: 80 of 3,369 Required/Optional flags (2.4%) are wrong **in the docs
 themselves**. The parser gives what the doc says.
 
 When the block, the type or the Required flag is important, use `--schema`.

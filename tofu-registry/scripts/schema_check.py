@@ -59,6 +59,14 @@ DEV = [
     ("newrelic/newrelic", "resources", "newrelic_one_dashboard"),
     ("hashicorp/vsphere", "resources", "vsphere_virtual_machine"),
     ("telmate/proxmox", "resources", "proxmox_vm_qemu", "v2.9.14"),
+    # added 2026-12-08 from the third black-box test, which found these badly placed
+    ("integrations/github", "resources", "github_repository_ruleset"),
+    ("integrations/github", "resources", "github_organization_ruleset"),
+    ("linode/linode", "resources", "linode_firewall"),
+    ("linode/linode", "resources", "linode_lke_cluster"),
+    ("linode/linode", "resources", "linode_nodebalancer"),
+    ("linode/linode", "resources", "linode_object_storage_bucket"),
+    ("hetznercloud/hcloud", "resources", "hcloud_load_balancer_service"),
 ]
 
 # Chosen 2026-12-08 BEFORE any tuning against them, and not looked at during tuning.

@@ -571,8 +571,9 @@ _BLOCK_OF = re.compile(r"`([^`]+)`\s+(?:configuration\s+)?block\s+of\s+(?:an?|th
 _BLOCK_INTRO = re.compile(r"\b(?:supports?|contains?|exports?|accepts?|the following|"
                           r"available)\b|:\s*$", re.I)
 _SEPARATED = re.compile(r"^\s*[*+-]\s+`[^`]+`\s*[-:–—]\s")
-# HCL field names are lower snake_case; a quoted or ALL-CAPS name in a list is a value.
-_ENUM_VALUE = re.compile(r"[\"'].*|[A-Z0-9_]+")
+# Terraform attribute names are lower snake_case, so a quoted name or one with any capital
+# letter (ALLGREEN, RepositoryRole), or a bare number (10), in a list is a value, not a field.
+_ENUM_VALUE = re.compile(r"[\"'].*|.*[A-Z].*|[0-9][0-9_.-]*")
 _VALUES_INTRO = re.compile(r"\b(?:values?|one of|options are|possible|following types|"
                            r"can be|either)\b", re.I)
 _FLAGGED = re.compile(r"\((?:[^)]*\b)?(Required|Optional)\b", re.I)
@@ -580,6 +581,8 @@ _SUBKIND = {"arguments": "arguments", "argument": "arguments", "argument referen
             "arguments reference": "arguments", "attributes": "attributes",
             "attribute": "attributes", "attribute reference": "attributes",
             "attributes reference": "attributes", "read-only": "attributes"}
+_CATEGORY_HEADING = re.compile(r"\b(?:top[- ]level|general|basic|common|additional|"
+                               r"simplified|other|advanced|required|optional)\b", re.I)
 _HEADING_NOISE = re.compile(r"\b(?:options?|configuration|config|blocks?|arguments?|settings?|"
                             r"nested|the|reference)\b", re.I)
 
@@ -622,7 +625,8 @@ def _split_path(name: str) -> tuple[list[str], str]:
     return (parts[:-1], parts[-1]) if parts else ([], name)
 
 
-def _heading_names(text: str, documented: set) -> tuple[list[str], str | None]:
+def _heading_names(text: str, documented: set,
+                   abs_headings: bool = False) -> tuple[list[str], str | None]:
     """Block names a heading declares, and how: 'heading' (backticked), 'heading_text'
     (unmarked words that name a field the doc documents), or none."""
     nested = _NESTED_SCHEMA.match("### " + text)
@@ -631,6 +635,13 @@ def _heading_names(text: str, documented: set) -> tuple[list[str], str | None]:
     names = [n.strip() for n in re.findall(r"`([^`]+)`", text)]
     if names:
         return names, "heading"
+    plain = text.strip()
+    if abs_headings and re.fullmatch(r"[a-z0-9_]+(?:\.[a-z0-9_]+)*", plain):
+        return [plain], "schema_heading"  # a literal absolute path
+    parts = [x.strip() for x in re.split(r"\s*(?:,|&|\band\b)\s*", plain) if x.strip()]
+    if len(parts) > 1 and all(re.fullmatch(r"[a-z0-9_]+", x) and x in documented
+                              for x in parts):
+        return parts, "heading_text"  # "inbound and outbound" (linode)
     words = re.sub(r"[^a-z0-9]+", " ", text.lower()).split()
     # "bi_connector_config" is itself the name; "Advanced Configuration Options" means
     # advanced_configuration; "Network Block" means network. Longest documented wins.
@@ -646,7 +657,17 @@ def _heading_names(text: str, documented: set) -> tuple[list[str], str | None]:
     cand = "_".join(words)
     if cand and cand in documented:
         return [cand], "heading_text"
+    if _CATEGORY_HEADING.search(text):
+        return [], "category"  # "Top Level Block", "Additional options": no block, top level
     return [], None
+
+
+_LINKED_NAME = re.compile(r"\[(`[^`]+`)\]\([^)]*\)")
+
+
+def _unlink(line: str) -> str:
+    """linode writes block bullets as [`inbound`](#inbound); keep the backticked name."""
+    return _LINKED_NAME.sub(r"\1", line)
 
 
 def _table_cells(line: str) -> list[str]:
@@ -661,7 +682,12 @@ def parse_resource_doc(md: str) -> dict:
     under and what placed it in its block (`block_source`). `unparsed` lists lines that
     look like fields but did not become one, so a dropped field is visible.
     """
+    md = "\n".join(_unlink(x) for x in md.splitlines())
     lines = md.splitlines()
+    # A doc that writes headings as literal dotted paths ("#### rules.merge_queue", github)
+    # writes ALL its plain-identifier headings as absolute paths ("#### bypass_actors").
+    abs_headings = any(re.fullmatch(r"#{3,6}\s+[a-z0-9_]+(?:\.[a-z0-9_]+)+\s*", x)
+                       for x in lines)
     # Names the doc documents anywhere, so an unmarked heading can be matched to one.
     documented = {_split_path(n)[1] for n in re.findall(r"^\s*[*+-|]\s*`([^`]+)`", md, re.M)}
     # "The `network` block is used to..." documents `network`. Only the singular: "nested
@@ -701,9 +727,11 @@ def parse_resource_doc(md: str) -> dict:
         paths, source = [None], None
         for _, names, src in hstack:
             if not names:
+                if src is None:
+                    source = "unresolved_heading"  # a heading that names no block we know
                 continue
             if src == "schema_heading":  # already a full path
-                paths, source = names, src
+                paths, source = list(names), src
                 continue
             paths = [f"{p}.{n}" if p else n for p in paths for n in names]
             source = src
@@ -794,7 +822,7 @@ def parse_resource_doc(md: str) -> dict:
                 subkind = _SUBKIND[low]
                 continue
             hstack = [h for h in hstack if h[0] < level]
-            names, src = _heading_names(text, documented)
+            names, src = _heading_names(text, documented, abs_headings)
             hstack.append((level, names, src))
             heading, subkind = text, None
             if kind == "schema":
@@ -941,8 +969,8 @@ def parse_resource_doc(md: str) -> dict:
         for f in out[sec]:
             if f["block"] and f["block_source"] not in ("indent", "schema_heading"):
                 f["block"] = complete(f["block"])
-            f["placement"] = ("certain" if chain_ok(f["block"])
-                              and f["block_source"] != "other_section" else "uncertain")
+            f["placement"] = ("certain" if chain_ok(f["block"]) and f["block_source"]
+                              not in ("other_section", "unresolved_heading") else "uncertain")
     out["raw"] = {k: "\n".join(v).strip() for k, v in raw.items()}
     out["unparsed"] = unparsed
     return out
