@@ -63,7 +63,7 @@ def bullets(md: str) -> list[tuple[int, str, str]]:
             continue
         m = re.match(r"^\s*[*+-]\s+`([^`]+)`", line)
         if m and kind not in (None, "skip") and not tr._ENUM_VALUE.fullmatch(m.group(1)):
-            out.append((i, m.group(1), line.strip()[:120]))
+            out.append((i, tr._split_path(m.group(1))[1], line.strip()[:120]))  # leaf name
     return out
 
 

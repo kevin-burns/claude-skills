@@ -30,8 +30,12 @@ import hashlib
 import http.client
 import json
 import math
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -48,7 +52,8 @@ SEARCH_CAP = 10  # the API returns at most 10 results and ignores any limit para
 # Resource-type prefix -> provider address, for hashicorp/ providers only (each confirmed
 # to exist in the OpenTofu Registry on 2026-12-08). Every other provider needs --provider:
 # guessing hashicorp/<prefix> for cloudflare_ or datadog_ would fetch the wrong provider.
-_HASHICORP = ["aws", "azurerm", "azuread", "google", "kubernetes", "helm", "random", "null",
+_HASHICORP = ["awscc", "googleworkspace", "azurestack", "waypoint",
+              "aws", "azurerm", "azuread", "google", "kubernetes", "helm", "random", "null",
               "tls", "local", "vault", "consul", "vsphere", "time", "archive", "dns",
               "cloudinit", "nomad", "tfe", "hcp", "ad", "boundary", "template", "http",
               "external"]
@@ -58,7 +63,7 @@ EXACT_PROVIDER = {"http": "hashicorp/http", "external": "hashicorp/external"}
 SEARCH_TYPES = {
     "module": "module", "provider": "provider", "resource": "provider/resource",
     "datasource": "provider/datasource", "function": "provider/function",
-    "guide": "provider/guide",
+    "guide": "provider/guide", "submodule": "module/submodule",
 }
 
 
@@ -91,7 +96,8 @@ def _age_hours(retrieved_at: str | None) -> float | None:
             tzinfo=UTC)
     except ValueError:
         return None
-    return (datetime.now(UTC) - then).total_seconds() / 3600
+    age = (datetime.now(UTC) - then).total_seconds() / 3600
+    return age if age >= 0 else None  # a timestamp in the future is not trusted as fresh
 
 
 def _cache_key(path: str) -> str:
@@ -114,10 +120,14 @@ def _connection() -> http.client.HTTPSConnection:
     proxy = urllib.request.getproxies().get("https")
     if proxy and not urllib.request.proxy_bypass(API_HOST):
         u = urllib.parse.urlsplit(proxy if "://" in proxy else f"http://{proxy}")
+        try:
+            port = u.port or 80
+        except ValueError as e:
+            raise RegistryError(f"https_proxy has an invalid port: {e}", EXIT_USAGE) from e
         if u.scheme != "http" or not u.hostname:
             raise RegistryError(f"unsupported https_proxy {u.scheme}://{u.hostname}: only an "
                                 "http:// proxy (CONNECT) is supported", EXIT_USAGE)
-        conn = http.client.HTTPSConnection(u.hostname, u.port or 80, timeout=20)
+        conn = http.client.HTTPSConnection(u.hostname, port, timeout=20)
         headers = {}
         if u.username:
             cred = f"{urllib.parse.unquote(u.username)}:{urllib.parse.unquote(u.password or '')}"
@@ -139,6 +149,15 @@ class Fetcher:
         self.cache_dir, self.offline, self.refresh, self.max_age_h = (
             cache_dir, offline, refresh, max_age_h)
         self.write_errors: list[str] = []
+        # A run killed between writing a temp file and renaming it leaves the temp file
+        # behind. Ones older than an hour cannot belong to a live writer.
+        try:
+            cutoff = datetime.now(UTC).timestamp() - 3600
+            for t in cache_dir.glob("*.tmp"):
+                if t.stat().st_mtime < cutoff:
+                    t.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     @staticmethod
     def _read(cache_file: Path) -> dict | None:
@@ -151,18 +170,25 @@ class Fetcher:
         return env if isinstance(env, dict) and "body" in env else None
 
     def get(self, path: str, *, moving: bool, as_json: bool = True):
-        """Return (body, provenance). path is relative to /registry/docs, query included."""
+        """Return (body, provenance). path is relative to /registry/docs, query included.
+
+        The body's type is checked, from the cache and from the network alike: a search
+        is a list, an index is a dict, a doc is a string. Anything else is not served.
+        """
+        expect = (list if path.startswith("search?") else dict) if as_json else str
         url = f"https://{API_HOST}{API_ROOT}/{path.lstrip('/')}"
         cache_file = self.cache_dir / (_cache_key(path) + ".json")
         ttl = self.max_age_h if moving else None
 
         stale = None
         env = None if self.refresh else self._read(cache_file)
+        if env is not None and not isinstance(env["body"], expect):
+            env = None  # a cache entry of the wrong shape is treated as absent
         if env is not None:
             age = _age_hours(env.get("retrieved_at"))
             expired = ttl is not None and (age is None or age > ttl)
             if not expired or self.offline:
-                return env["body"], {"source_url": env.get("source_url", url),
+                return env["body"], {"source_url": url,  # recomputed, never read from disk
                                      "source_kind": "opentofu_registry_docs_api",
                                      "retrieved_at": env.get("retrieved_at"), "cached": True,
                                      "age_hours": None if age is None else round(age, 1),
@@ -182,14 +208,21 @@ class Fetcher:
             body = json.loads(raw) if as_json else raw
         except json.JSONDecodeError as e:
             raise RegistryError(f"registry returned invalid JSON for {url}: {e}", EXIT_NET) from e
+        if not isinstance(body, expect):
+            raise RegistryError(f"registry returned a {type(body).__name__} for {url}, "
+                                f"expected a {expect.__name__}", EXIT_NET)
 
         retrieved = _now()
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
-            tmp = cache_file.with_suffix(f".{_now().replace(':', '')}.tmp")
-            tmp.write_text(json.dumps({"source_url": url, "retrieved_at": retrieved,
-                                       "body": body}), encoding="utf-8")
-            tmp.replace(cache_file)  # atomic, so a concurrent reader never sees half a file
+            fd, tmp_name = tempfile.mkstemp(dir=self.cache_dir, suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    json.dump({"source_url": url, "retrieved_at": retrieved, "body": body}, fh)
+                os.replace(tmp_name, cache_file)  # atomic; concurrent writers cannot collide
+            except OSError:
+                Path(tmp_name).unlink(missing_ok=True)
+                raise
         except OSError as e:
             self.write_errors.append(f"could not write the cache ({e}); the result is live "
                                      "but will not be available offline")
@@ -217,17 +250,154 @@ class Fetcher:
             conn.close()
 
 
+# ---------- authoritative schema: `tofu providers schema -json` ----------
+#
+# The docs API serves markdown; the tofu CLI can produce the provider's real schema, with
+# types and nesting. This is the only source that is exact, so it is the ground truth the
+# markdown parser is measured against (scripts/schema_check.py) and an opt-in mode of
+# inspect-resource (--schema). It downloads the provider binary, so it is never automatic.
+
+def _tofu_bin() -> str:
+    found = os.environ.get("TOFU_BIN") or shutil.which("tofu")
+    if not found:
+        raise RegistryError("--schema needs the tofu CLI on PATH (or TOFU_BIN)", EXIT_USAGE)
+    return found
+
+
+def provider_schema(provider: str, version: str, cache_dir: Path, *, offline: bool):
+    """The provider's schema entry from `tofu providers schema -json`, cached per version.
+
+    Returns (schema, provenance). The provider binary goes to <cache_dir>/plugins (tofu's
+    plugin cache, shared across versions); the flattened schema to <cache_dir>/schemas.
+    """
+    ns, name = provider.split("/")
+    check_names(ns, name, version)
+    cache_file = cache_dir / "schemas" / f"{ns}__{name}__{version}.json"
+    prov = {"source_url": f"tofu providers schema -json ({provider} {version})",
+            "source_kind": "tofu_provider_schema", "moving": False}
+    cached = Fetcher._read(cache_file)
+    if cached is not None and isinstance(cached.get("body"), dict):
+        return cached["body"], {**prov, "retrieved_at": cached.get("retrieved_at"),
+                                "cached": True}
+    if offline:
+        raise RegistryError(f"offline: no cached schema for {provider} {version}",
+                            EXIT_NOT_CACHED)
+    tofu = _tofu_bin()
+    plugins = cache_dir / "plugins"
+    plugins.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "TF_PLUGIN_CACHE_DIR": str(plugins), "TF_IN_AUTOMATION": "1"}
+    with tempfile.TemporaryDirectory(prefix="tofu-registry-") as work:
+        Path(work, "main.tf").write_text(
+            'terraform {\n  required_providers {\n    p = {\n'
+            f'      source  = "{ns}/{name}"\n      version = "{version.lstrip("v")}"\n'
+            '    }\n  }\n}\n', encoding="utf-8")
+        for cmd in ([tofu, "init", "-backend=false", "-input=false", "-no-color"],
+                    [tofu, "providers", "schema", "-json"]):
+            try:
+                res = subprocess.run(cmd, cwd=work, env=env, capture_output=True, text=True,
+                                     timeout=900, check=False)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                raise RegistryError(f"tofu failed to run: {e}", EXIT_NET) from e
+            if res.returncode != 0:
+                tail = (res.stderr or res.stdout).strip()[-400:]
+                raise RegistryError(f"`tofu {cmd[1]}` failed for {provider} {version}: {tail}",
+                                    EXIT_NET)
+    try:
+        dump = json.loads(res.stdout)
+    except ValueError as e:
+        raise RegistryError(f"tofu printed a schema that is not JSON: {e}", EXIT_NET) from e
+    entry = next((v for k, v in (dump.get("provider_schemas") or {}).items()
+                  if k.lower().endswith(f"/{ns}/{name}".lower())), None)
+    if not isinstance(entry, dict):
+        raise RegistryError(f"tofu returned no schema for {provider}", EXIT_NOT_FOUND)
+    retrieved = _now()
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=cache_file.parent, suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump({"retrieved_at": retrieved, "body": entry}, fh)
+        os.replace(tmp_name, cache_file)
+    except OSError:
+        pass  # the answer is still good; it just will not be cached
+    return entry, {**prov, "retrieved_at": retrieved, "cached": False}
+
+
+def _schema_type(a: dict) -> str | None:
+    if "nested_type" in a:
+        return f"nested {a['nested_type'].get('nesting_mode', '?')}"
+    return type_str(a.get("type"))
+
+
+def schema_fields(block: dict, path: str | None = None) -> dict:
+    """Flatten a schema block into the same field shape the markdown parser returns.
+
+    Settable things (required or optional) are arguments, computed-only are attributes.
+    A nested block is itself an argument (required when min_items >= 1), and its fields
+    carry the dotted path in `block`.
+    """
+    out = {"arguments": [], "attributes": []}
+
+    def add(name, required, optional, computed, typ, desc, extra=None):
+        section = "arguments" if (required or optional) else "attributes"
+        field = {"name": name, "block": path, "required": bool(required),
+                 "computed": bool(computed), "flags": None, "doc_type": None, "type": typ,
+                 "heading": None, "description": (desc or "").strip(), **(extra or {})}
+        if section == "attributes":
+            field.pop("required")
+        out[section].append(field)
+
+    def object_keys(t, at, settable):
+        """An attribute typed object(...) or list/set/map(object(...)) has inner keys the
+        docs describe as fields; expose them under the attribute's name as a block path."""
+        while isinstance(t, list) and len(t) == 2 and t[0] in ("list", "set", "map"):
+            t = t[1]
+        if isinstance(t, list) and len(t) >= 2 and t[0] == "object" and isinstance(t[1], dict):
+            for k, v in t[1].items():
+                inner = {"name": k, "block": at, "computed": not settable, "flags": None,
+                         "doc_type": None, "type": type_str(v), "heading": None,
+                         "description": ""}
+                if settable:
+                    inner["required"] = False
+                out["arguments" if settable else "attributes"].append(inner)
+                object_keys(v, f"{at}.{k}", settable)
+
+    for name, a in (block.get("attributes") or {}).items():
+        add(name, a.get("required"), a.get("optional"), a.get("computed"), _schema_type(a),
+            a.get("description"), {"sensitive": bool(a.get("sensitive")),
+                                   "deprecated": bool(a.get("deprecated"))})
+        object_keys(a.get("type"), f"{path}.{name}" if path else name,
+                    bool(a.get("required") or a.get("optional")))
+        if "nested_type" in a:
+            sub = schema_fields({"attributes": a["nested_type"].get("attributes") or {}},
+                                f"{path}.{name}" if path else name)
+            out["arguments"] += sub["arguments"]
+            out["attributes"] += sub["attributes"]
+    for name, bt in (block.get("block_types") or {}).items():
+        lo, hi = bt.get("min_items", 0), bt.get("max_items", 0)
+        add(name, lo >= 1, lo < 1, False,
+            f"block {bt.get('nesting_mode', '?')}" + (f", min {lo}" if lo else "")
+            + (f", max {hi}" if hi else ""), (bt.get("block") or {}).get("description"))
+        sub = schema_fields(bt.get("block") or {}, f"{path}.{name}" if path else name)
+        out["arguments"] += sub["arguments"]
+        out["attributes"] += sub["attributes"]
+    return out
+
+
 # ---------- translation: pure functions over the API's payloads ----------
 
 _SEMVER = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?")
 
 
 def _semver_key(v: str):
+    """Semver precedence: a release beats its prereleases, and prerelease identifiers
+    compare numerically when numeric (rc.10 > rc.9), numeric before alphanumeric."""
     m = _SEMVER.fullmatch(v or "")
     if not m:
         return None
     major, minor, patch, pre = m.groups()
-    return (int(major), int(minor), int(patch), pre is None, pre or "")
+    ids = tuple((0, int(x), "") if x.isdigit() else (1, 0, x) for x in (pre or "").split(".")
+                if x)
+    return (int(major), int(minor), int(patch), pre is None, ids)
 
 
 def has_stable(versions: list[dict]) -> bool:
@@ -241,6 +411,18 @@ def latest_version(versions: list[dict]) -> str | None:
     stable = [i for i in ids if (k := _semver_key(i)) and k[3]]
     pool = stable or [i for i in ids if _semver_key(i)]
     return max(pool, key=_semver_key) if pool else None
+
+
+def strip_host(address: str) -> str:
+    """Accept the fully qualified form tofu prints: registry.opentofu.org/ns/name."""
+    a = address.strip().strip("/")
+    return a.split("/", 1)[1] if a.lower().startswith("registry.opentofu.org/") else a
+
+
+def check_version(v: str | None, given: str | None = None) -> None:
+    if v and not _SEMVER.fullmatch(v):
+        raise RegistryError(f"not a version: {given or v!r} (want MAJOR.MINOR.PATCH, "
+                            "e.g. 6.9.0)", EXIT_USAGE)
 
 
 def norm_version(v: str | None) -> str | None:
@@ -288,7 +470,7 @@ def search_view(results: list, type_filter: str | None, limit: int) -> list:
 
 def parse_module_target(target: str) -> dict:
     """'namespace/name/target_system[/version][//submodule]' -> parts."""
-    mod, _, sub = target.strip("/").partition("//")
+    mod, _, sub = strip_host(target).partition("//")
     parts = mod.strip("/").split("/")
     parts[:3] = [x.lower() for x in parts[:3]]  # registry addresses are case-insensitive
     if len(parts) == 4 and parts[3].lower() == "latest":
@@ -297,6 +479,8 @@ def parse_module_target(target: str) -> dict:
         raise RegistryError("module must be 'namespace/name/target_system[/version][//submodule]'"
                             f", got '{target}'", EXIT_USAGE)
     check_names(*parts)
+    if len(parts) == 4:
+        check_version(norm_version(parts[3]))
     if sub:
         check_names(*sub.strip("/").split("/"))
     return {"namespace": parts[0], "name": parts[1], "target_system": parts[2],
@@ -305,6 +489,8 @@ def parse_module_target(target: str) -> dict:
 
 
 def check_filter(flt: str | None) -> None:
+    if flt is not None and re.fullmatch(r"\s*(name\s*~\s*)?", flt):
+        raise RegistryError("--filter needs text to match, e.g. name~cidr", EXIT_USAGE)
     if flt and "~" in flt and not re.match(r"\s*name\s*~", flt):
         raise RegistryError(f"--filter supports only 'name~<text>' or a bare substring, got "
                             f"{flt!r}", EXIT_USAGE)
@@ -345,36 +531,55 @@ def module_view(body: dict, sub: str | None) -> dict:
 
 # ---------- resource docs: markdown -> fields ----------
 #
-# Provider docs come in several house styles, measured against live docs on 2026-12-08:
+# Provider docs are free-form markdown in many house styles. Each rule below was added
+# for a style found in a real doc, and is measured against the provider's real schema by
+# scripts/schema_check.py, which is the only check that can see a field put in the wrong
+# block. Styles seen (2026-12-08):
 #   * `name` - (Required) text                 aws, azurerm, vault, most hand-written docs
 #   * `name` (Optional) - text                 google, digitalocean (flag before the dash)
 #   - `name` - (Optional, Boolean) text        ibm (type inside the flag)
 #   - `name`  (Optional, List) text            ibm (no separator at all)
 #   * `a`, `b` - (Optional) text               newrelic (one bullet, several fields)
 #   * `name` - (Optional) (Updatable) text     oci (several paren groups)
-#   - `name` (String) text                     tfplugindocs "## Schema" (kubernetes, helm...)
-# Nesting is shown by INDENTATION (oci tabs, ibm two spaces), by a sentence ("A `x` block
-# supports"), by a heading ("### `x` Block", "### Nested `x` blocks", "### Nested Schema
-# for `a.b`") or by a line "Nested schema for **x**:". Indentation is the most reliable of
-# these, so a bullet's parent is the nearest earlier bullet that is less indented.
+#   * `name` - (string: <required>) text       nomad
+#   * `a.b[#].c` - text                        mongodbatlas, linode (a path in the name)
+#   - `name` (String) text                     tfplugindocs "## Schema"
+#   | `name` | `str` | | **Required** text |   telmate/proxmox (tables)
+# Where a field sits is shown by, in order of trust: indentation under a parent bullet;
+# a "Nested Schema for `a.b`" heading; a heading naming a block in backticks (with the
+# heading hierarchy giving the path); a sentence ("A `x` block supports:", "You may
+# specify one `x` block ... The block contains:"); or an unmarked heading ("### Disk
+# Options") whose words name a field the same doc documents. Each field records which
+# one placed it in `block_source`.
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _HEADING = re.compile(r"^(#{2,6})\s+(.*?)\s*#*\s*$")
-_ITEM = re.compile(r"^(?P<indent>[ \t]*)[*+-]\s+(?P<names>`[^`]+`(?:\s*(?:,|and|or)\s*`[^`]+`)*)"
+_ITEM = re.compile(r"^(?P<indent>[ \t]*)[*+-]\s+(?P<names>`[^`]+`(?:\s*(?:,|and|or|/)\s*`[^`]+`)*)"
                    r"\s*(?:[-:–—]\s*)?(?P<parens>(?:\([^()]*(?:\([^()]*\)[^()]*)*\)\s*)*)"
                    r"(?:[-:–—]\s*)?(?P<desc>.*)$")
 _PAREN = re.compile(r"\(([^()]*(?:\([^()]*\)[^()]*)*)\)")
-_BLOCK_SENTENCE = re.compile(r"^\s*(?:<a [^>]*></a>)?\s*(?:All\s+(?:nested\s+)?)?(?:An?|The|Each|Nested)?\s*"
-                             r"`([^`]+)`\s+(?:blocks?|objects?|configuration blocks?)\b", re.I)
 _NESTED_SCHEMA = re.compile(r"^\s*(?:#{2,6}\s+)?Nested sche(?:ma|me) for\s+(?:`([^`]+)`|\*\*([^*]+)\*\*)",
                             re.I)
 _SCHEMA_MODE = re.compile(r"^\s*(?:#{2,6}\s+)?(Required|Optional|Read-Only):?\s*$", re.I)
-# What makes a line introduce a block's fields rather than merely mention one in prose.
-_BLOCK_INTRO = re.compile(r"\b(?:supports?|contains?|exports?|accepts?|the following)\b|:\s*$", re.I)
+# "`x` block", "`x` blocks", "`x` configuration block", "`x` object", "`x` support(s)"
+_BLOCK_MENTION = re.compile(r"`([^`]+)`\s+(?:(?:configuration\s+)?blocks?|objects?|supports?\b)",
+                            re.I)
+_BLOCK_OF = re.compile(r"`([^`]+)`\s+(?:configuration\s+)?block\s+of\s+(?:an?|the)\s+`([^`]+)`",
+                       re.I)
+_BLOCK_INTRO = re.compile(r"\b(?:supports?|contains?|exports?|accepts?|the following|"
+                          r"available)\b|:\s*$", re.I)
 _SEPARATED = re.compile(r"^\s*[*+-]\s+`[^`]+`\s*[-:–—]\s")
 # HCL field names are lower snake_case; a quoted or ALL-CAPS name in a list is a value.
 _ENUM_VALUE = re.compile(r"[\"'].*|[A-Z0-9_]+")
+_VALUES_INTRO = re.compile(r"\b(?:values?|one of|options are|possible|following types|"
+                           r"can be|either)\b", re.I)
 _FLAGGED = re.compile(r"\((?:[^)]*\b)?(Required|Optional)\b", re.I)
+_SUBKIND = {"arguments": "arguments", "argument": "arguments", "argument reference": "arguments",
+            "arguments reference": "arguments", "attributes": "attributes",
+            "attribute": "attributes", "attribute reference": "attributes",
+            "attributes reference": "attributes", "read-only": "attributes"}
+_HEADING_NOISE = re.compile(r"\b(?:options?|configuration|config|blocks?|arguments?|settings?|"
+                            r"nested|the|reference)\b", re.I)
 
 
 def _indent_width(ws: str) -> int:
@@ -392,22 +597,15 @@ def _section_kind(heading: str) -> str:
         return "schema"
     if h == "timeouts":
         return "timeouts"
+    if re.match(r"nested\b", h) or re.search(r"\bblocks?$", h):
+        return "arguments"  # "## Nested blocks", "## Configuration Blocks"
     if re.match(r"(example|import|additional example|api provider)", h):
         return "skip"
     return "other"
 
 
-def _heading_block(text: str) -> str | None:
-    """A block named by an H3+ heading: exactly one backticked name, or Nested Schema."""
-    nested = _NESTED_SCHEMA.match("### " + text)
-    if nested:
-        return (nested.group(1) or nested.group(2)).strip()
-    names = re.findall(r"`([^`]+)`", text)
-    return names[0].strip() if len(names) == 1 else None
-
-
 def _flag_required(flags: list[str]) -> bool | None:
-    tokens = [t.strip().lower() for f in flags for t in re.split(r"[,;]", f)]
+    tokens = [t.strip(" <>").lower() for f in flags for t in re.split(r"[,;/:]", f)]
     if "required" in tokens:
         return True
     if "optional" in tokens:
@@ -415,24 +613,78 @@ def _flag_required(flags: list[str]) -> bool | None:
     return None
 
 
+def _split_path(name: str) -> tuple[list[str], str]:
+    """'a.b[#].c' or 'a.0.c' -> (['a', 'b'], 'c'). A doc that writes a path in the
+    name is placing the field, so the path joins the block."""
+    parts = [p for p in re.split(r"\.", re.sub(r"\[[^\]]*\]", "", name)) if p and not p.isdigit()]
+    return (parts[:-1], parts[-1]) if parts else ([], name)
+
+
+def _heading_names(text: str, documented: set) -> tuple[list[str], str | None]:
+    """Block names a heading declares, and how: 'heading' (backticked), 'heading_text'
+    (unmarked words that name a field the doc documents), or none."""
+    nested = _NESTED_SCHEMA.match("### " + text)
+    if nested:
+        return [(nested.group(1) or nested.group(2)).strip()], "schema_heading"
+    names = [n.strip() for n in re.findall(r"`([^`]+)`", text)]
+    if names:
+        return names, "heading"
+    words = re.sub(r"[^a-z0-9]+", " ", text.lower()).split()
+    # "bi_connector_config" is itself the name; "Advanced Configuration Options" means
+    # advanced_configuration; "Network Block" means network. Longest documented wins.
+    while words:
+        cand = "_".join(words)
+        if cand in documented:
+            return [cand], "heading_text"
+        if not _HEADING_NOISE.fullmatch(words[-1]):
+            break
+        words = words[:-1]
+    words = [w for w in re.sub(r"[^a-z0-9]+", " ", text.lower()).split()
+             if not _HEADING_NOISE.fullmatch(w)]
+    cand = "_".join(words)
+    if cand and cand in documented:
+        return [cand], "heading_text"
+    return [], None
+
+
+def _table_cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
 def parse_resource_doc(md: str) -> dict:
     """Pull argument and attribute fields out of a provider resource doc.
 
-    Reports what the doc states and nothing else: a type only where the doc gives one
-    (tfplugindocs style), Required/Optional only where a flag says so. Every field records
-    the heading it sat under. `unparsed` lists lines that carry a Required/Optional flag
-    but did not become a field, so a partial miss is visible instead of silent.
+    Reports what the doc states and nothing else: a type only where the doc gives one,
+    Required/Optional only where a flag says so. Every field records the heading it sat
+    under and what placed it in its block (`block_source`). `unparsed` lists lines that
+    look like fields but did not become one, so a dropped field is visible.
     """
+    lines = md.splitlines()
+    # Names the doc documents anywhere, so an unmarked heading can be matched to one.
+    documented = {_split_path(n)[1] for n in re.findall(r"^\s*[*+-|]\s*`([^`]+)`", md, re.M)}
+    # "The `network` block is used to..." documents `network`. Only the singular: "nested
+    # `widget` blocks" (newrelic) names a family of blocks, not one that exists.
+    declared = set(re.findall(r"`([a-z0-9_]+)`\s+(?:configuration\s+)?block\b(?!s)", md))
+    # A name the doc's own HCL example opens as a block ("advanced_configuration = {").
+    declared |= set(re.findall(r"^\s*([a-z][a-z0-9_]*)\s*(?:=\s*)?[{\[]\s*$", md, re.M))
+    declared.add("timeouts")
+    documented |= declared
+
     out = {"arguments": [], "attributes": []}
     raw = {"arguments": [], "attributes": []}
     unparsed: list = []
-    kind = None          # current H2 section kind
-    h2 = h3 = None       # heading texts
-    head_block = None    # block named by a heading, sentence or "Nested schema for" line
-    mode = None          # tfplugindocs: required / optional / read-only
-    stack: list = []     # (indent, field) of open bullets, for indentation nesting
-    cur = None           # field a continuation line belongs to
+    kind = None            # current H2 section kind
+    subkind = None         # an "#### Arguments" / "#### Attributes" heading inside it
+    h2 = heading = None
+    hstack: list = []      # (level, [block names], source) for H3+ headings
+    sentence = None        # (block path, source) from a block sentence
+    pending = None         # a block named in prose, waiting for "The block contains"
+    mode = None            # tfplugindocs: required / optional / read-only
+    stack: list = []       # (indent, field, is_values_list) for indentation nesting
+    cur = None
     in_fence = False
+    table_cols = None      # column roles of the current markdown table
+    prev_blank = True
 
     def keep(text):
         if kind in ("arguments", "timeouts", "other"):
@@ -443,7 +695,76 @@ def parse_resource_doc(md: str) -> dict:
             raw["arguments"].append(text)
             raw["attributes"].append(text)
 
-    for lineno, line in enumerate(md.splitlines(), 1):
+    def heading_paths() -> list[tuple[str | None, str | None]]:
+        paths, source = [None], None
+        for _, names, src in hstack:
+            if not names:
+                continue
+            if src == "schema_heading":  # already a full path
+                paths, source = names, src
+                continue
+            paths = [f"{p}.{n}" if p else n for p in paths for n in names]
+            source = src
+        return [(p, source) for p in paths]
+
+    def emit(names, flags, desc, indent, line, doc_type=None, forced_section=None):
+        nonlocal cur
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        if stack and stack[-1][2] and all(re.fullmatch(r"[a-z0-9_.-]+", n) for n in names) \
+                and _flag_required(flags) is None:
+            return  # a value listed under "valid values:", not a field
+        parents = [f["name"] for _, f, _ in stack if f]
+        if kind == "schema":
+            if not mode:
+                unparsed.append({"line": line, "text": lines[line - 1].strip()[:160]})
+                return
+            section = forced_section or ("attributes" if mode == "read-only" else "arguments")
+            required, flag_text = mode == "required", mode.capitalize()
+            doc_type = doc_type or (flags[0] if flags else None)
+        else:
+            required = _flag_required(flags)
+            section = forced_section or ("attributes" if (subkind or kind) == "attributes"
+                                         else "arguments")
+            if section == "attributes" and required is not None:
+                section = "arguments"  # an argument documented under the attributes
+            flag_text = "; ".join(flags) or None
+        if sentence:
+            bases = [sentence]
+        else:
+            bases = heading_paths()
+            if kind == "timeouts" or (heading or "").strip().lower() == "timeouts":
+                bases = [("timeouts", "heading")]
+                section = "arguments"  # timeouts are set, even under the Attribute Reference
+        field = None
+        for base, base_src in bases:
+            for raw_name in names:
+                path, name = _split_path(raw_name)
+                inner = (parents[-1] if parents else (base or "").split(".")[-1])
+                if path and path[0] == inner:
+                    path = path[1:]  # `connection_strings.standard` inside connection_strings
+                block = ".".join([b for b in [base, *parents, *path] if b]) or None
+                src = ("indent" if parents else "name_path" if path else base_src)
+                lowered = (flag_text or "").lower()
+                if kind == "other" and src not in ("indent", "name_path"):
+                    src = "other_section"  # found outside the reference sections
+                field = {"name": name, "block": block, "block_source": src,
+                         "required": required,
+                         "computed": "computed" in lowered or "read-only" in lowered
+                         or (kind == "schema" and mode == "read-only"),
+                         "flags": flag_text, "doc_type": doc_type,
+                         "heading": heading or h2, "description": desc.strip()}
+                out[section].append(field)
+        # Only a description that ENDS by introducing a list ("Valid values are:") makes
+        # the bullets under it values. "The values you specify override..." does not.
+        is_values = bool(_VALUES_INTRO.search(desc[-80:]) and re.search(r":\s*$", desc)) \
+            and not re.search(r"\bblocks?\b|following (?:arguments|attributes|fields)",
+                              desc, re.I)
+        stack.append((indent, field, is_values))
+        cur = field
+
+    for lineno, line in enumerate(lines, 1):
+        was_blank, prev_blank = prev_blank, not line.strip()
         if _FENCE.match(line):
             in_fence, cur = not in_fence, None
             keep(line)
@@ -454,20 +775,26 @@ def parse_resource_doc(md: str) -> dict:
         hm = _HEADING.match(line)
         if hm:
             level, text = len(hm.group(1)), hm.group(2)
-            stack, cur = [], None
+            stack, cur, sentence, pending, table_cols = [], None, None, None, None
             if level == 2:
-                kind, h2, h3, head_block, mode = _section_kind(text), text, None, None, None
-                if kind == "timeouts":
-                    head_block = "timeouts"
+                kind, h2, heading, mode, subkind, hstack = (_section_kind(text), text, None,
+                                                            None, None, [])
                 continue
-            if kind == "skip" or kind is None:
+            if kind in (None, "skip"):
                 continue
             keep(line)
-            sm = _SCHEMA_MODE.match(line)
-            if sm and kind == "schema":
-                mode, head_block = sm.group(1).lower(), None
+            low = text.strip().lower().rstrip(":")
+            if kind == "schema" and _SCHEMA_MODE.match(line):
+                mode = _SCHEMA_MODE.match(line).group(1).lower()
+                hstack = [h for h in hstack if not h[1] or h[2] != "schema_heading"]
                 continue
-            h3, head_block = text, _heading_block(text)
+            if low in _SUBKIND:
+                subkind = _SUBKIND[low]
+                continue
+            hstack = [h for h in hstack if h[0] < level]
+            names, src = _heading_names(text, documented)
+            hstack.append((level, names, src))
+            heading, subkind = text, None
             if kind == "schema":
                 mode = None
             continue
@@ -477,63 +804,55 @@ def parse_resource_doc(md: str) -> dict:
 
         nested = _NESTED_SCHEMA.match(line)
         if nested:
-            # Names the bullet just above it; indentation already carries that, so this
-            # only matters when the nested list is not indented (tfplugindocs).
-            if not line.startswith((" ", "\t")):
-                head_block, stack = (nested.group(1) or nested.group(2)).strip(), []
+            if not line.startswith((" ", "\t")):  # indentation already carries the nesting
+                sentence, stack = ((nested.group(1) or nested.group(2)).strip(),
+                                   "schema_heading"), []
             cur = None
             continue
         sm = _SCHEMA_MODE.match(line)
         if sm and kind == "schema":
             mode, cur = sm.group(1).lower(), None
             continue
-        bs = _BLOCK_SENTENCE.match(line)
-        if bs and not _ITEM.match(line) and _BLOCK_INTRO.search(line):
-            head_block, stack, cur = bs.group(1).strip(), [], None
+
+        # a markdown table of fields (telmate/proxmox)
+        if line.lstrip().startswith("|"):
+            cells = _table_cells(line)
+            if table_cols is None:
+                roles = [c.lower() for c in cells]
+                if any(r in ("argument", "arguments", "name", "attribute", "field", "parameter")
+                       for r in roles):
+                    table_cols = roles
+                continue
+            if set("".join(cells)) <= set("-: "):
+                continue
+            first = re.fullmatch(r"`([^`]+)`", cells[0]) if cells else None
+            if not first:
+                continue
+            rest = " ".join(cells[1:])
+            flags = [m.group(1) for m in re.finditer(r"\*\*(Required|Optional)\*\*", rest, re.I)]
+            typ = next((re.sub(r"`", "", c) for r, c in zip(table_cols, cells, strict=False)
+                        if r.startswith("type") and c), None)
+            emit([first.group(1)], flags, cells[-1], 0, lineno, doc_type=typ)
             continue
+        table_cols = None
 
         item = _ITEM.match(line)
         if item:
-            indent = _indent_width(item.group("indent"))
-            while stack and stack[-1][0] >= indent:
-                stack.pop()
-            parents = [f["name"] for _, f in stack]
-            block = ".".join([b for b in [head_block, *parents] if b]) or None
-            flags = [p.strip() for p in _PAREN.findall(item.group("parens"))]
             names = [n.strip() for n in re.findall(r"`([^`]+)`", item.group("names"))]
             if all(_ENUM_VALUE.fullmatch(n) for n in names):
-                continue  # an enum value listed under a field (google), not a field
-            if kind == "schema":
-                if not mode:
+                continue  # an enum value listed under a field, not a field
+            flags = [p.strip() for p in _PAREN.findall(item.group("parens"))]
+            desc = item.group("desc").strip()
+            if not flags and desc.startswith("`("):
+                # nomad: `(string: <required>)`, even when a link sits inside the backticks
+                m = re.search(r"<(required|optional)>|\b(required|optional)\)", desc[:120], re.I)
+                if m:
+                    flags = [(m.group(1) or m.group(2)).capitalize()]
+            if kind == "other" and _flag_required(flags) is None and not _FLAGGED.search(desc):
+                if desc and (_SEPARATED.match(line) or desc[0].isupper()):
                     unparsed.append({"line": lineno, "text": line.strip()[:160]})
-                    continue
-                section = "attributes" if mode == "read-only" else "arguments"
-                required = mode == "required"
-                doc_type, flag_text = (flags[0] if flags else None), mode.capitalize()
-            else:
-                required = _flag_required(flags)
-                if kind == "other" and required is None:
-                    # Outside the reference sections an unflagged bullet is usually prose,
-                    # an enum value or a permission name. One with a description may be a
-                    # real field (vsphere does this), so it is reported, not returned.
-                    desc = item.group("desc").strip()
-                    if desc and (_SEPARATED.match(line) or desc[0].isupper()):
-                        unparsed.append({"line": lineno, "text": line.strip()[:160]})
-                    continue
-                section = "attributes" if kind == "attributes" else "arguments"
-                if section == "attributes" and required is not None:
-                    section = "arguments"  # an argument documented under the attributes
-                doc_type, flag_text = None, "; ".join(flags) or None
-            field = None
-            for name in names:
-                field = {"name": name, "block": block, "required": required,
-                         "computed": "computed" in (flag_text or "").lower()
-                         or (kind == "schema" and mode == "read-only"),
-                         "flags": flag_text, "doc_type": doc_type,
-                         "heading": h3 or h2, "description": item.group("desc").strip()}
-                out[section].append(field)
-            stack.append((indent, field))
-            cur = field
+                continue  # outside the reference sections an unflagged bullet is prose
+            emit(names, flags, desc, _indent_width(item.group("indent")), lineno)
             continue
 
         if not line.strip():
@@ -542,14 +861,111 @@ def parse_resource_doc(md: str) -> dict:
         if _FLAGGED.search(line) and re.match(r"^\s*[*+-]\s", line):
             unparsed.append({"line": lineno, "text": line.strip()[:160]})
             continue
-        if cur and line.startswith((" ", "\t")):
-            cur["description"] = (cur["description"] + " " + line.strip()).strip()
+        if line.startswith((" ", "\t")) or (cur and not was_blank):
+            # indented, or a lazy continuation straight under the bullet (google)
+            if cur:
+                cur["description"] = (cur["description"] + " " + line.strip()).strip()
+            continue
+        # Unindented prose ends any list, and may name the block the next list belongs to.
+        stack, cur = [], None
+        if re.search(r"following attributes are exported|attributes are exported:|"
+                     r"in addition to (?:all )?(?:the )?arguments (?:above|listed)", line, re.I) \
+                and not _BLOCK_MENTION.search(line):
+            subkind, hstack, sentence, pending = "attributes", [h for h in hstack if not h[1]], None, None
+            continue
+        of = _BLOCK_OF.search(line)
+        mentions = [m.group(1) for m in _BLOCK_MENTION.finditer(line)]
+        idents = [n for n in re.findall(r"`([^`]+)`", line) if re.fullmatch(r"[a-z0-9_]+", n)]
+        named = (f"{of.group(2)}.{of.group(1)}" if of else
+                 mentions[-1] if mentions else
+                 # "the `x` allows access to the following read-only fields:" (google)
+                 idents[0] if len(idents) == 1 and re.search(r"\bthe following\b", line, re.I)
+                 else None)
+        if named and not re.fullmatch(r"[A-Za-z0-9_.]+", named):
+            named = None
+        if named and _BLOCK_INTRO.search(line):
+            sentence, pending = (named, "sentence"), None
+        elif named:
+            pending, sentence = (named, "sentence"), None
+        elif pending and re.search(r"\bThe block (?:contains|supports)|following "
+                                   r"(?:arguments|attributes|fields)", line, re.I):
+            sentence, pending = pending, None  # "You may specify one `x` block." ... "The block contains:"
 
+    # Merge duplicates (an argument re-documented under the attributes, a multi-block
+    # heading listing the same field twice): first occurrence wins.
+    for sec in ("arguments", "attributes"):
+        seen, merged = set(), []
+        for f in out[sec]:
+            key = (f["block"], f["name"])
+            if key not in seen:
+                seen.add(key)
+                merged.append(f)
+        out[sec] = merged
+    arg_keys = {(f["block"], f["name"]) for f in out["arguments"]}
+    out["attributes"] = [f for f in out["attributes"] if (f["block"], f["name"]) not in arg_keys]
     for a in out["attributes"]:
         a.pop("required", None)  # attributes are exported, not set; the flag means nothing
+    # A block path is only as good as the doc's own account of it: for `a.b`, the doc must
+    # list `a` as a field at the top level and `b` as a field inside `a`. A path that skips
+    # a level (a heading hierarchy that jumps), or names something never listed as a field
+    # (newrelic's "`widget` blocks" for widget_area, widget_bar...), is the doc's wording,
+    # not a verified location, so it is marked rather than trusted.
+    listed = {(f["block"], f["name"]) for sec in ("arguments", "attributes") for f in out[sec]}
+    parents: dict = {}
+    for blk, nm in listed:
+        parents.setdefault(nm, set()).add(blk)
+
+    def complete(block):
+        """Prefix a path whose root the doc lists under exactly one parent: a `cors_rule`
+        heading for a field the doc lists inside `blob_properties`."""
+        seen = set()  # roots already used: a doc listing a under b and b under a is a cycle
+        while block:
+            root = block.split(".")[0]
+            if root in seen:
+                break
+            seen.add(root)
+            ps = parents.get(root, set())
+            if (None in ps) or (root in declared and not ps) or len(ps) != 1:
+                break
+            block = f"{next(iter(ps))}.{block}"
+        return block
+
+    def chain_ok(block):
+        segs = block.split(".") if block else []
+        return all((".".join(segs[:i]) or None, segs[i]) in listed
+                   or (i == 0 and segs[0] in declared) for i in range(len(segs)))
+
+    for sec in ("arguments", "attributes"):
+        for f in out[sec]:
+            if f["block"] and f["block_source"] not in ("indent", "schema_heading"):
+                f["block"] = complete(f["block"])
+            f["placement"] = ("certain" if chain_ok(f["block"])
+                              and f["block_source"] != "other_section" else "uncertain")
     out["raw"] = {k: "\n".join(v).strip() for k, v in raw.items()}
     out["unparsed"] = unparsed
     return out
+
+
+def doc_name(f, provider: str, version: str, kind: str, resource: str) -> str:
+    """The doc file name for a resource, taken from the provider version's own index.
+
+    Most providers name the file without the prefix (aws_vpc -> vpc.md), some keep it
+    (bigip_ltm_virtual_server -> bigip_ltm_virtual_server.md). Only the index knows, so
+    it decides; without it, the stripped name is the usual answer.
+    """
+    stripped = resource_doc_name(resource, provider)
+    try:
+        idx, _ = f.get(f"providers/{provider}/{version}/index.json", moving=False)
+    except RegistryError as e:
+        if e.code in (EXIT_NOT_FOUND, EXIT_NET, EXIT_NOT_CACHED):
+            return stripped
+        raise
+    names = {d.get("name") for d in ((idx.get("docs") or {}).get(kind) or [])
+             if isinstance(d, dict)}
+    for cand in (stripped, resource):
+        if cand in names:
+            return cand
+    return stripped
 
 
 def resource_doc_name(resource: str, provider: str) -> str:
@@ -619,8 +1035,11 @@ def _render_text(command, data, provenance, warnings) -> str:
         lines.append(f"{len(data['results'])} result(s) for '{data['query']}'"
                      + (f" [type={data['type']}]" if data.get("type") else ""))
         for r in data["results"]:
-            label = r["address"] if r["type"] in ("module", "provider") else r["title"]
-            lines.append(f"  {r['type']:<20} {label or r['id']}  {r['version'] or ''}")
+            if r["type"] in ("module", "provider"):
+                label = r["address"]
+            else:  # several providers publish the same resource name; the address tells them apart
+                label = f"{r['title'] or r['id']}  [{r['address']}]"
+            lines.append(f"  {r['type']:<20} {label}  {r['version'] or ''}")
             if r.get("description"):
                 lines.append(f"      {r['description']}")
     elif command == "versions":
@@ -634,7 +1053,8 @@ def _render_text(command, data, provenance, warnings) -> str:
         lines.append(hdr)
         for i in data.get("inputs", []):
             req = "required" if i.get("required") else "optional"
-            lines.append(f"  in  {i['name']}: {i.get('type')} [{req}]")
+            sens = ", sensitive" if i.get("sensitive") else ""
+            lines.append(f"  in  {i['name']}: {i.get('type')} [{req}{sens}]")
         lines.extend(f"  out {o['name']}" for o in data.get("outputs", []))
         lines.extend(f"  provider {p['name']} {p['source']} {p['version_constraint'] or ''}"
                      for p in data.get("providers", []))
@@ -650,7 +1070,10 @@ def _render_text(command, data, provenance, warnings) -> str:
             for a in data.get(sec, []):
                 where = f"{a['block']}." if a.get("block") else ""
                 flag = f" ({a['flags']})" if a.get("flags") else ""
-                lines.append(f"  {sec[:3]} {where}{a['name']}{flag}")
+                typ = a.get("type") or a.get("doc_type")
+                typ = f": {typ}" if typ else ""
+                unsure = "  [placement uncertain]" if a.get("placement") == "uncertain" else ""
+                lines.append(f"  {sec[:3]} {where}{a['name']}{typ}{flag}{unsure}")
         for u in data.get("unparsed", []):
             lines.append(f"  unparsed line {u['line']}: {u['text']}")
         for sec, text in (data.get("raw") or {}).items():
@@ -695,7 +1118,7 @@ def cmd_search(args) -> int:
 
 
 def _index_path(address: str) -> tuple[str, str, str]:
-    parts = [x.lower() for x in address.strip("/").split("/")]
+    parts = [x.lower() for x in strip_host(address).split("/")]
     check_names(*parts)
     if len(parts) == 2:
         return "provider", "/".join(parts), f"providers/{parts[0]}/{parts[1]}/index.json"
@@ -815,13 +1238,16 @@ def cmd_inspect_resource(args) -> int:
     warnings: list = []
     try:
         if args.provider:
-            provider = args.provider.strip("/").lower()
+            provider = strip_host(args.provider).lower()
             if provider.count("/") != 1:
                 raise RegistryError(f"--provider must be 'namespace/name', got {args.provider!r}"
                                     " (a module address has three parts)", EXIT_USAGE)
         else:
-            provider = EXACT_PROVIDER.get(args.resource) or next(
-                (p for pre, p in PREFIX_PROVIDER.items() if args.resource.startswith(pre)), None)
+            pre = next((pre for pre in PREFIX_PROVIDER if args.resource.startswith(pre)), None)
+            if pre and args.resource == pre:
+                raise RegistryError(f"'{args.resource}' is only a prefix; name a resource, "
+                                    f"e.g. {pre}vpc", EXIT_USAGE)
+            provider = EXACT_PROVIDER.get(args.resource) or PREFIX_PROVIDER.get(pre)
             if not provider:
                 raise RegistryError(
                     f"cannot infer the provider for '{args.resource}'; pass --provider "
@@ -829,6 +1255,7 @@ def cmd_inspect_resource(args) -> int:
                     "--type provider)", EXIT_USAGE)
         check_filter(args.filter)
         version = norm_version(args.version)
+        check_version(version, repr(args.version))
         check_names(args.resource, *provider.split("/"), *([version] if version else []))
         # The unversioned index carries the registry's notices (deprecation and the like),
         # so it is read even when a version is given. Its failure never fails the lookup.
@@ -845,24 +1272,50 @@ def cmd_inspect_resource(args) -> int:
                 raise RegistryError(f"no versions listed for {provider}", EXIT_NOT_FOUND)
             check_names(version)  # came from the registry's response, not the caller
             warnings += _version_warnings(idx.get("versions") or [], version)
-        name = resource_doc_name(args.resource, provider)
+        name = doc_name(f, provider, version, kind, args.resource)
         try:
             md, prov = f.get(f"providers/{provider}/{version}/{kind}/{name}.md",
                              moving=False, as_json=False)
         except RegistryError as e:
             if e.code != EXIT_NOT_FOUND:
                 raise
-            raise RegistryError(f"{e}{_suggest(f, provider, version, kind, name)}",
-                                EXIT_NOT_FOUND) from e
-        doc = parse_resource_doc(md)
+            hint = _suggest(f, provider, version, kind, name)
+            other = "resources" if args.data_source else "datasources"
+            if _documents(f, provider, version, other, name):
+                hint += ("; it is documented as a " + ("resource: drop --data-source"
+                         if args.data_source else "data source: add --data-source"))
+            raise RegistryError(f"{e}{hint}", EXIT_NOT_FOUND) from e
+        if args.schema:
+            schema, sprov = provider_schema(provider, version, Path(args.cache_dir),
+                                            offline=args.offline)
+            table = schema.get("data_source_schemas" if args.data_source
+                               else "resource_schemas") or {}
+            if args.resource not in table:
+                close = difflib.get_close_matches(args.resource, list(table), n=5, cutoff=0.6)
+                raise RegistryError(f"{provider} {version} has no {data_kind(args)} "
+                                    f"'{args.resource}' in its schema"
+                                    + (f"; close: {', '.join(close)}" if close else ""),
+                                    EXIT_NOT_FOUND)
+            doc = {**schema_fields(table[args.resource].get("block") or {}),
+                   "raw": {"arguments": "", "attributes": ""}, "unparsed": []}
+            for sec in ("arguments", "attributes"):
+                for fld in doc[sec]:
+                    fld["block_source"], fld["placement"] = "schema", "certain"
+            prov = {**sprov, "doc_url": prov.get("source_url")}
+        else:
+            doc = parse_resource_doc(md)
         if args.block is not None:
             blocks = sorted({i["block"] for sec in ("arguments", "attributes")
                              for i in doc[sec] if i["block"]})
             if args.block and not any(_block_matches(b, args.block) for b in blocks):
                 raise RegistryError(f"no block '{args.block}' in this doc; blocks: "
-                                    + (", ".join(blocks) or "none"), EXIT_NOT_FOUND)
+                                    + (", ".join(blocks) or "none"), EXIT_USAGE)
+            hits = sorted({b for b in blocks if _block_matches(b, args.block)})
+            if len(hits) > 1:
+                warnings.append(f"--block '{args.block}' matched {len(hits)} blocks "
+                                f"({', '.join(hits)}); pass the full path to pick one")
         data = {"resource": args.resource, "provider": provider, "version": version,
-                "kind": "data source" if args.data_source else "resource"}
+                "kind": data_kind(args), "source": "schema" if args.schema else "docs"}
         sections = ("arguments", "attributes") if args.section == "all" else (args.section,)
         for sec in sections:
             items = doc[sec]
@@ -877,6 +1330,13 @@ def cmd_inspect_resource(args) -> int:
             warnings.append(f"no {sec} recognised in this doc; returning the raw section "
                             "instead. Read it, do not guess the fields")
             data.setdefault("raw", {})[sec] = doc["raw"][sec] or "(section not found)"
+    shaky = sorted({f["block"] or "(top level)" for sec in sections for f in data.get(sec, [])
+                    if f.get("placement") == "uncertain"})
+    if shaky:
+        warnings.append(f"fields in {len(shaky)} place(s) have placement 'uncertain' "
+                        f"({', '.join(shaky[:5])}{' ...' if len(shaky) > 5 else ''}): the doc "
+                        "puts them outside the reference sections or under a block name it "
+                        "never documents. Verify with --schema")
     if doc["unparsed"]:
         data["unparsed"] = doc["unparsed"]
         warnings.append(f"{len(doc['unparsed'])} line(s) look like fields but were not parsed; "
@@ -884,6 +1344,21 @@ def cmd_inspect_resource(args) -> int:
     if args.raw:
         data["raw"] = {sec: doc["raw"][sec] for sec in sections}
     return _done("inspect-resource", f, data, prov, warnings, args.format)
+
+
+def data_kind(args) -> str:
+    return "data source" if args.data_source else "resource"
+
+
+def _documents(f: Fetcher, provider: str, version: str, kind: str, name: str) -> bool:
+    """Does the version index list `name` (or its prefixed form) under `kind`?"""
+    try:
+        idx, _ = f.get(f"providers/{provider}/{version}/index.json", moving=False)
+    except RegistryError:
+        return False
+    names = {d.get("name") for d in ((idx.get("docs") or {}).get(kind) or [])
+             if isinstance(d, dict)}
+    return bool(names & {name, f"{provider.split('/')[1]}_{name}"})
 
 
 def _suggest(f: Fetcher, provider: str, version: str, kind: str, name: str) -> str:
@@ -912,7 +1387,10 @@ class _Parser(argparse.ArgumentParser):
 
 
 def _hours(text: str) -> float:
-    v = float(text)
+    try:
+        v = float(text)
+    except ValueError:
+        v = math.nan
     if not math.isfinite(v) or v < 0:
         raise argparse.ArgumentTypeError("must be a finite number of hours, 0 or more")
     return v
@@ -935,7 +1413,9 @@ def _global_options(p: argparse.ArgumentParser, *, top: bool) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = _Parser(prog="tofu_registry.py", description="OpenTofu Registry docs CLI")
     _global_options(p, top=True)
-    sub = p.add_subparsers(dest="command", required=True, parser_class=_Parser)
+    sub = p.add_subparsers(dest="command", required=True, parser_class=_Parser,
+                           metavar="{search,versions,inspect-module,inspect-resource}",
+                           title="commands")
 
     def cmd(name, **kw):
         sp = sub.add_parser(name, **kw)
@@ -969,12 +1449,19 @@ def build_parser() -> argparse.ArgumentParser:
                                     "'' = top level")
     ir.add_argument("--filter", help="keep fields whose name matches, e.g. name~cidr")
     ir.add_argument("--raw", action="store_true", help="also return the section's markdown")
+    ir.add_argument("--schema", action="store_true",
+                    help="fields from the provider's real schema via `tofu providers schema "
+                         "-json` (needs tofu; downloads the provider binary once)")
     ir.set_defaults(func=cmd_inspect_resource)
     return p
 
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if not str(args.cache_dir).strip():
+        return fail(args.command, RegistryError("--cache-dir is empty; give a directory "
+                                                "(default ~/.cache/tofu-registry)", EXIT_USAGE),
+                    args.format)
     if args.offline and args.refresh:
         return fail(args.command, RegistryError("--offline and --refresh contradict each "
                                                 "other; pass one", EXIT_USAGE), args.format)

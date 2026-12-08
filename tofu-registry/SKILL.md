@@ -1,7 +1,7 @@
 ---
 name: tofu-registry
 description: >-
-  Search and inspect the OpenTofu Registry (registry.opentofu.org) through its documentation API: find modules, providers, resources and data sources by keyword, list versions, read a module's inputs, outputs and providers, or a resource's documented arguments and attributes, with no tofu CLI and no page scraping. Use whenever current OpenTofu module or provider facts are needed for writing or reviewing tofu configurations. Terraform Registry lookups are terraform-registry.
+  Search and inspect the OpenTofu Registry (registry.opentofu.org) through its documentation API: find modules, providers, resources and data sources by keyword, list versions, read a module's inputs, outputs and providers, or a resource's documented arguments and attributes (or its exact schema, when the tofu CLI is installed), with no page scraping. Use whenever current OpenTofu module or provider facts are needed for writing or reviewing tofu configurations. Terraform Registry lookups are terraform-registry.
 license: MIT
 ---
 
@@ -50,6 +50,9 @@ tofureg inspect-resource aws_vpc --section arguments
 tofureg inspect-resource azurerm_storage_account --block network_rules
 tofureg inspect-resource aws_vpc --data-source --filter name~cidr
 tofureg inspect-resource github_repository --provider integrations/github --version 6.4.0
+
+# The exact schema instead of the docs: types, nesting, Required. Needs tofu (below).
+tofureg inspect-resource hcloud_server --provider hetznercloud/hcloud --schema
 ```
 
 Narrowing options:
@@ -58,8 +61,13 @@ Narrowing options:
 - `--filter name~<text>` or a bare substring: matches field names only.
 - `--section arguments|attributes|all`.
 - `--block <name>`: the full dotted path (`spec.template.spec.container`) or its last segment
-  (`container`). `--block ''` keeps top-level fields. A block the doc does not have is an
-  error that lists the blocks it does have.
+  (`container`). `--block ''` keeps top-level fields. A block the doc does not have is a
+  usage error (exit 2) that lists the blocks it does have. A last segment that matches
+  several blocks returns them all, with a warning naming them.
+- `--raw`: also return the section's markdown.
+- `--limit` (versions): how many, newest first, default 20, `0` for all. (search): 1 to 10.
+
+Addresses may carry the registry host: `registry.opentofu.org/hashicorp/aws` works.
 
 Global options (`--format json`, `--offline`, `--refresh`, `--cache-dir`, `--max-age-hours`)
 work before or after the subcommand.
@@ -70,38 +78,60 @@ resolve to `hashicorp/<name>`. Everything else needs `--provider namespace/name`
 guessing would fetch the wrong provider. The error tells you how to search for it. For
 `google-beta`, pass `--provider hashicorp/google-beta` with the usual `google_` resource name.
 
-## Read resource fields as the doc states them
+## Two sources for resource fields: docs (default) or `--schema`
 
-Resource fields come from the provider's **markdown documentation**, not a typed schema. The
-docs API does not serve a schema. So:
+**The registry has no schema for resources.** It serves each provider's markdown docs as the
+provider wrote them, and every provider writes them differently: bullets, tables, flags in
+backticks, paths in the field name, nesting shown by indentation, headings or sentences. The
+default mode parses that markdown. It reads names and flags well. **Which block a field
+belongs to is a best effort**, and on some docs it is wrong.
 
-- **A type only where the doc states one.** Generated docs (a `## Schema` section, as in
-  kubernetes, helm, cloudflare, datadog, docker and okta) state one per field, and `doc_type`
-  carries it word for word (`String`, `Block List, Max: 1`). Hand-written docs (aws, azurerm,
-  azuread, google, github, vault, oci, ibm) do not, and `doc_type` is `null`. Do not fill it in.
-  Module inputs always carry a `type`, because the registry parses the module's own HCL.
-- **`required` is `true` or `false` only when the doc's flag says Required or Optional.**
-  Anything else (`Computed`, or no flag) is `null`, which means "the doc does not say", not
-  "optional". `flags` holds the doc's own words, with several paren groups joined by `; `
-  (`Optional; Updatable`). `computed` is true when the flag says Computed or the field is
-  Read-Only.
-- **`block`** is the dotted path of the nested block a field belongs to. It is built from
-  indentation, a sentence like "A `x` block supports", or a heading (`### x Block`,
-  `### Nested x blocks`, `Nested schema for x`).
-- **`heading`** is the section a field came from. A field documented outside the Argument
-  Reference (vsphere, vault and newrelic do this) carries its real heading, so you can see
-  where it came from.
-- **Timeouts** come back as arguments of block `timeouts`.
-- An argument documented under the Attribute Reference (it has a Required or Optional flag)
-  is returned as an argument.
+`--schema` reads the provider's real schema with `tofu providers schema -json`: exact types,
+nesting and Required/Optional. Use it whenever placement or types matter, such as writing a
+nested block. It needs the `tofu` CLI on `PATH` (or `TOFU_BIN`), downloads the provider binary
+once into `<cache-dir>/plugins` (24 MB for hcloud; the large cloud providers are much bigger), and
+caches the schema per version, after which `--offline` works. The doc is still fetched to
+confirm the name, and its URL is in `provenance.doc_url`.
 
-**When the parse may be incomplete, the output says so.**
-- **`unparsed`** lists lines that look like fields but did not become one, and a warning
-  says the field list may be incomplete. Read those lines; do not reconstruct the fields
-  from memory.
-- If a whole section yields no fields, its raw markdown is returned with a warning.
-- No warning is strong evidence but not proof of a complete list. For a typed, authoritative
-  schema, run `tofu providers schema -json` in an initialised directory.
+### Reading docs-mode output
+
+- **A type only where the doc states one.** `doc_type` carries the doc's words (`String`,
+  `Block List, Max: 1`, `str`) or `null`. Do not fill it in. Module inputs always carry a
+  `type`, because the registry parses the module's own HCL.
+- **`required` is `true` or `false` only when the doc's flag says Required or Optional**
+  (`(Required)`, `**Required**`, `(string: <required>)`). Otherwise it is `null`: "the doc does
+  not say", not "optional". `flags` holds the doc's own words. `computed` is true for Computed
+  or Read-Only. Measured against the schema, 2.4% of the docs' own Required/Optional flags
+  are wrong (73 of 3,063): the parser reports the doc faithfully, and the doc is mistaken.
+- **`block`** is the dotted path of the nested block. **`block_source`** says what placed it:
+  `indent`, `name_path` (the doc wrote `a.b` in the name), `schema_heading` ("Nested Schema
+  for `a.b`"), `heading` (a backticked heading, with heading levels giving the path),
+  `heading_text` (an unmarked heading such as "Network Block" naming a block the doc
+  declares), `sentence` ("A `x` block supports"), or `other_section`.
+- **`placement`** is `certain` when the doc's own listing backs the path (for `a.b`, the doc
+  lists `a` at the top level and `b` inside `a`) and `uncertain` when it does not. Uncertain
+  fields bring a warning. Treat them as "this field exists, its block is a guess" and check
+  with `--schema`.
+- **`heading`** is the section a field came from. Timeouts are arguments of block `timeouts`.
+- **`unparsed`** lists lines that look like fields but were not parsed, with a warning. A
+  section that yields nothing comes back raw, with a warning.
+
+### How good docs mode is, measured
+
+`scripts/schema_check.py` compares docs-mode output with `tofu providers schema -json` for the
+same version. The parser was tuned on a DEV set of 18 resources and then measured once on a
+HOLDOUT set of 17 more it had never seen (2026-12-08):
+
+| | fields placed right | wrong and **not** flagged | wrong but flagged `uncertain` |
+|---|---|---|---|
+| DEV (tuned on) | 2,179 | 72 (3.2%) | 151 |
+| HOLDOUT (unseen) | 1,770 | 64 (3.5%) | 12 |
+
+So roughly **1 field in 30 has a wrong block or is not in the schema, with no warning**.
+Most docs were clean (gitlab, github, azuredevops, kubernetes, cloudflare: 0). The misses
+cluster in a few providers with unusual layouts (spotinst, vault, google, linode). About 5% of
+correct fields are flagged `uncertain` unnecessarily. **No warning is not proof.** When the
+answer matters, use `--schema`.
 
 ## Caching
 
@@ -147,8 +177,9 @@ through the proxy's tunnel, so the certificate check is unchanged.
 - **No Terraform Registry.** That is `terraform-registry`: a different API, and the two
   registries can differ on what they list.
 
-It reads the registry and returns facts. It does not write configuration, run `tofu`, or
-apply anything.
+It reads the registry and returns facts. It does not write configuration or apply anything.
+The only `tofu` it runs is `init` and `providers schema` in a throwaway directory, and only
+with `--schema`.
 
 ## Output contract
 
@@ -175,5 +206,9 @@ On error, `ok` is `false` and `error` carries `{message, code}`.
 
 From this directory:
 - `uv run --with pytest python -m pytest tests -q`: offline, and no test can reach the network.
-- `python3 scripts/live_check.py`: fetches 22 real docs across 17 providers and counts the
-  bullets the parser missed. Run it after any parser change.
+- `python3 scripts/schema_check.py dev`: the real yardstick. Compares docs-mode fields with
+  `tofu providers schema -json` for 18 resources and counts silent defects. Needs `tofu` and
+  downloads providers into a temp directory (several GB, removed at the end). Tune on `dev`
+  only; run `holdout` to measure, and do not tune on what it shows.
+- `python3 scripts/live_check.py`: a quicker check that counts missed bullets. It cannot see
+  a field in the wrong block.

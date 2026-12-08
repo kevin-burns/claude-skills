@@ -32,42 +32,42 @@ versioned path is cached for good. Search and "latest" lookups are re-fetched af
 `--offline` never touches the network, `--refresh` bypasses the cache, and `https_proxy` is
 honoured.
 
-### Resource fields come from documentation, not a schema
+### Resource fields: documentation by default, the real schema with `--schema`
 
 The OpenTofu docs API serves each provider's resource documentation as markdown, not a typed
-schema. Providers write those docs in several styles, and the parser reads all the ones seen
-so far:
+schema, and every provider writes it differently: bullet lists with flags before or after the
+dash, tables (telmate/proxmox), flags in backticks (nomad), paths in the field name (linode,
+mongodbatlas), nesting by indentation (oci, ibm), by heading levels (rancher2), or by a
+sentence ("You may specify one `x` block … The block contains:"). The default mode parses all
+of these. Names and flags come out reliably; **which block a field belongs to is best effort**.
 
-| Doc style | Seen in | What you get |
-|---|---|---|
-| Generated `## Schema` section | kubernetes, helm, cloudflare, datadog, docker, okta | name, Required/Optional/Read-Only, and the doc's type (`String`, `Block List, Max: 1`) as `doc_type` |
-| Hand-written `## Argument Reference` | aws, azurerm, azuread, google, github, vault, alicloud, digitalocean | name, the doc's own flag (`Required`, `Optional, Default: false`), no type |
-| Hand-written, nested by indentation | oci (tabs), ibm (spaces, "Nested schema for") | as above, with the nesting kept in `block` |
+Every field says how it was placed (`block_source`) and whether the doc's own listing backs
+that placement (`placement: certain | uncertain`). Uncertain fields bring a warning.
 
-When the doc's flag is neither Required nor Optional, `required` is `null`: the doc does not
-say. Lines that look like fields but were not parsed are listed in `unparsed`, with a warning
-that the list may be incomplete, so a partial miss is never silent.
+`--schema` runs `tofu providers schema -json` in a throwaway directory instead and returns the
+provider's exact schema: types, nesting, Required/Optional. It needs `tofu` on `PATH` (or
+`TOFU_BIN`) and downloads the provider binary once into the cache.
 
-**Measured on 2026-12-08** with `scripts/live_check.py`, which fetches 22 docs across 17
-providers (aws, azurerm, google, kubernetes, helm, vault, vsphere, oci, ibm, digitalocean,
-newrelic, cloudflare, datadog, github, docker, okta, alicloud). It counts the backticked list
-items each doc has and the parser did not return:
-- **21 docs: 0 missed.**
-- **vsphere `virtual_machine`: 12 missed**, all outside its Argument Reference and none with a
-  Required/Optional flag. Six read like fields (`ipv4_netmask`, `dns_suffix_list`) or like
-  value descriptions (`thin`, `thick`), and are reported in `unparsed`. The other six are
-  bare names in a list of settings that force a reboot, which are not fields.
+**Measured on 2026-12-08** with `scripts/schema_check.py`, which compares docs-mode output
+with the real schema field by field. The parser was tuned on 18 resources (DEV) and then
+measured once on 17 it had never seen (HOLDOUT):
 
-That count does not check block placement or flags. Those were checked by hand on google,
-oci, ibm and newrelic, and are pinned by the offline tests. For an authoritative typed schema,
-run `tofu providers schema -json`.
+| | placed right | wrong, no warning | wrong, flagged `uncertain` |
+|---|---|---|---|
+| DEV | 2,179 | 72 (3.2%) | 151 |
+| HOLDOUT | 1,770 | 64 (3.5%) | 12 |
+
+Most docs came out clean; the misses cluster in providers with unusual layouts. Separately,
+73 of 3,063 Required/Optional flags (2.4%) are wrong **in the docs themselves**: the parser
+reports what the doc says. When placement, types or Required matter, use `--schema`.
 
 ## What it does not do
 
-- It does not write configuration, run `tofu`, or apply anything.
+- It does not write configuration or apply anything. It runs `tofu` only with `--schema`
+  (`init` and `providers schema`, in a temporary directory).
 - It does not read the Terraform Registry. That is [`terraform-registry`](../terraform-registry),
   a different API. Most modules and providers appear in both, but not all.
-- It does not infer a field's type when the doc does not state one.
+- In docs mode it does not infer a field's type when the doc does not state one.
 - It does not open provider functions, guides or provider configuration, list a provider's
   resources, or show a module's README, examples, resources or dependencies. Search lists
   functions and guides; nothing opens them yet.
@@ -105,6 +105,7 @@ Python 3.11 or later and network access to `api.opentofu.org`, directly or throu
 
 ```bash
 uv run --with pytest python -m pytest tofu-registry/tests -q   # offline; no test can reach the network
+python3 tofu-registry/scripts/schema_check.py dev              # live, needs tofu: docs vs real schema
 python3 tofu-registry/scripts/live_check.py                    # live: missed bullets on 22 real docs
 ```
 

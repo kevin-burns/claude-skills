@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -177,6 +178,8 @@ FLAG_FIRST_STYLE = """## Argument Reference
 
 Wrapped prose that mentions
 `google_container_node_pool` objects with no default node pool must not open a block.
+
+In addition, the `private_cluster_config` allows access to the following read-only fields:
 
 * `peering_name` - The name of the peering.
 """
@@ -697,7 +700,7 @@ def test_block_accepts_leaf_name_and_rejects_unknown(tmp_path, monkeypatch, caps
     rc, out = run_live(tmp_path, capsys, "inspect-resource", "kubernetes_namespace", "--block", "metadata")
     assert rc == 0 and [a["name"] for a in out["data"]["arguments"]] == ["labels"]
     rc, out = run_live(tmp_path, capsys, "inspect-resource", "kubernetes_namespace", "--block", "nope")
-    assert rc == 1 and "spec.template.metadata" in out["error"]["message"]
+    assert rc == 2 and "spec.template.metadata" in out["error"]["message"]
 
 
 def test_vault_mirror_notice_dropped_other_notices_kept_even_with_version(
@@ -797,3 +800,354 @@ def test_third_party_prefix_is_not_guessed(tmp_path, capsys):
                   "inspect-resource", "cloudflare_dns_record"])
     out = json.loads(capsys.readouterr().out)
     assert rc == tr.EXIT_USAGE and "search cloudflare --type provider" in out["error"]["message"]
+
+
+# ---------- placement, measured against tofu's schema (scripts/schema_check.py), 2026-12-08 ----------
+# Each fixture is synthetic and written in the SHAPE of a style found in a real doc.
+
+def _where(doc, sec="arguments"):
+    return {(f["block"], f["name"]): f for f in doc[sec]}
+
+
+HEADING_NESTED_STYLE = """\
+## Argument Reference
+
+* `name` - (Required) The name.
+* `cluster` - (Optional) Cluster settings. See below.
+
+## Nested blocks
+
+### `cluster`
+
+#### Arguments
+
+* `size` - (Optional, int) How many nodes.
+* `pool` - (Optional) Pool settings.
+
+#### `pool`
+
+##### Arguments
+
+* `zone` - (Required, string) Where the pool runs.
+
+### `front_agent` and `back_agent`
+
+#### Arguments
+
+* `replicas` - (Optional, int) How many copies.
+"""
+
+
+def test_heading_hierarchy_builds_dotted_paths_and_subheadings_inherit():
+    w = _where(tr.parse_resource_doc(HEADING_NESTED_STYLE))
+    assert ("cluster", "size") in w                    # "#### Arguments" did not reset it
+    assert ("cluster.pool", "zone") in w               # deeper heading composes the path
+    assert w[("cluster.pool", "zone")]["block_source"] == "heading"
+    assert ("front_agent", "replicas") in w and ("back_agent", "replicas") in w
+
+
+TABLE_STYLE = """\
+## Argument reference
+
+### Top Level Block
+
+| Argument | Type  | Default | Description |
+|----------|-------|---------|-------------|
+| `label`  | `str` |         | **Required** The label. |
+| `cores`  | `int` | `1`     | How many cores. |
+
+### Nic Block
+
+The `nic` block configures a network card. It may be repeated.
+
+| Argument | Type  | Default | Description |
+|----------|-------|---------|-------------|
+| `bridge` | `str` |         | **Required** Which bridge. |
+"""
+
+
+def test_table_rows_are_fields_with_type_and_required():
+    w = _where(tr.parse_resource_doc(TABLE_STYLE))
+    assert w[(None, "label")]["required"] is True and w[(None, "label")]["doc_type"] == "str"
+    assert w[(None, "cores")]["required"] is None
+    assert w[("nic", "bridge")]["block_source"] == "heading_text"  # "Nic Block" -> nic
+
+
+NOMAD_STYLE = """\
+## Argument Reference
+
+- `name`: `(string: <required>)` - The name.
+- `size`: `(string: <optional>)` - The size.
+- `capability`: `(`[`Capability`](#capability)`: <required>)` - Options.
+
+### Capability
+
+- `mode`: `(string: <required>)` - The mode.
+"""
+
+
+def test_flags_written_in_backticks_after_a_colon():
+    w = _where(tr.parse_resource_doc(NOMAD_STYLE))
+    assert w[(None, "name")]["required"] is True and w[(None, "size")]["required"] is False
+    assert w[(None, "capability")]["required"] is True       # a link inside the flag
+    assert w[("capability", "mode")]["required"] is True     # "### Capability" -> capability
+
+
+SENTENCE_STYLE = """\
+## Argument Reference
+
+* `name` - (Required) The name.
+
+You may specify one optional `urgency_rule` block, which sets urgency.
+
+The block contains the following arguments:
+
+* `kind` - (Required) The kind.
+
+A `target` configuration block of an `urgency_rule` block supports:
+
+* `level` - (Optional) The level.
+
+In addition, the `private_config` allows access to the following read-only fields:
+
+* `peer` - The peer name.
+"""
+
+
+def test_block_named_in_one_sentence_and_opened_by_the_next():
+    doc = tr.parse_resource_doc(SENTENCE_STYLE)
+    w = _where(doc)
+    assert ("urgency_rule", "kind") in w
+    assert ("urgency_rule.target", "level") in w
+    assert ("private_config", "peer") in w
+
+
+MIXED_STYLE = """\
+## Argument Reference
+
+* `name` - (Required) The name.
+* `strings` - (Optional) Connection strings.
+* `widget_line` - (Optional) A line widget.
+
+### Nested `widget` blocks
+
+All nested `widget` blocks support the following common arguments:
+
+* `title` - (Required) A title.
+
+## Attribute Reference
+
+* `id` - The id.
+* `name` - (Required) The name, documented again.
+* `state` - (Read-Only) The state.
+* `strings.standard` - A standard string.
+
+### Timeouts
+
+* `create` - (Default `10m`) How long to wait.
+"""
+
+
+def test_placement_flags_duplicates_readonly_paths_and_timeouts():
+    doc = tr.parse_resource_doc(MIXED_STYLE)
+    args, attrs = _where(doc), _where(doc, "attributes")
+    w = args[("widget", "title")]
+    assert w["placement"] == "uncertain"            # "widget" is a family, never a field
+    assert args[(None, "name")]["placement"] == "certain"
+    assert (None, "name") not in attrs              # re-documented argument merged away
+    assert attrs[(None, "state")]["computed"] is True
+    assert ("strings", "standard") in attrs         # a path in the name places the field
+    assert ("timeouts", "create") in args           # set, even under Attribute Reference
+
+
+def test_lazy_continuation_line_joins_the_bullet():
+    doc = tr.parse_resource_doc("## Argument Reference\n\n* `a` - (Optional) First\n"
+                                "half of the sentence.\n\n* `b` - (Optional) B.\n")
+    assert _where(doc)[(None, "a")]["description"].endswith("half of the sentence.")
+
+
+def test_prerelease_ordering_is_numeric():
+    vs = [{"id": "v1.0.0-rc.9"}, {"id": "v1.0.0-rc.10"}]
+    assert tr.latest_version(vs) == "v1.0.0-rc.10"
+    assert tr._semver_key("1.0.0") > tr._semver_key("1.0.0-rc.10")
+
+
+def test_future_retrieved_at_is_not_fresh(tmp_path, monkeypatch):
+    _seed(tmp_path, "search?q=x", [], "2999-01-01T00:00:00Z")
+    calls = []
+
+    def fake(path, url, stale):
+        calls.append(url)
+        return 200, "[]"
+    monkeypatch.setattr(tr.Fetcher, "_http_get", staticmethod(fake))
+    tr.Fetcher(tmp_path, offline=False, refresh=False, max_age_h=24).get("search?q=x", moving=True)
+    assert calls
+
+
+def test_cache_of_wrong_type_is_refetched_and_source_url_is_recomputed(tmp_path, monkeypatch):
+    _seed(tmp_path, "providers/hashicorp/aws/index.json", ["not", "a", "dict"], tr._now())
+    _serve(monkeypatch, _aws_routes())
+    body, prov = tr.Fetcher(tmp_path, offline=False, refresh=False, max_age_h=24).get(
+        "providers/hashicorp/aws/index.json", moving=True)
+    assert isinstance(body, dict)
+    _seed(tmp_path, "providers/hashicorp/aws/index.json", AWS_INDEX, tr._now())
+    _, prov = tr.Fetcher(tmp_path, offline=True, refresh=False, max_age_h=24).get(
+        "providers/hashicorp/aws/index.json", moving=True)
+    assert prov["source_url"].startswith("https://api.opentofu.org/")  # not the seeded https://x/
+
+
+def test_network_body_of_wrong_type_is_an_error(tmp_path, monkeypatch):
+    _serve(monkeypatch, {"providers/hashicorp/aws/index.json": (200, ["a", "list"])})
+    with pytest.raises(tr.RegistryError) as e:
+        tr.Fetcher(tmp_path, offline=False, refresh=False, max_age_h=24).get(
+            "providers/hashicorp/aws/index.json", moving=True)
+    assert e.value.code == tr.EXIT_NET
+
+
+def test_stale_temp_files_are_cleaned(tmp_path):
+    old, new = tmp_path / "a.tmp", tmp_path / "b.tmp"
+    old.write_text("x")
+    new.write_text("x")
+    os.utime(old, (0, 0))
+    tr.Fetcher(tmp_path, offline=True, refresh=False, max_age_h=24)
+    assert not old.exists() and new.exists()
+
+
+def test_bad_proxy_port_is_a_usage_error(monkeypatch):
+    monkeypatch.setenv("https_proxy", "http://proxy.invalid:notaport")
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    with pytest.raises(tr.RegistryError) as e:
+        tr._connection()
+    assert e.value.code == tr.EXIT_USAGE
+
+
+@pytest.mark.parametrize("argv, needle", [
+    (["inspect-resource", "aws_"], "only a prefix"),
+    (["inspect-resource", "aws_vpc", "--version", "6.x"], "not a version"),
+    (["inspect-resource", "aws_vpc", "--filter", "name~"], "needs text"),
+    (["inspect-module", "hashicorp/aws/aws/6.x"], "not a version"),
+])
+def test_usage_errors_before_any_fetch(cache, capsys, argv, needle):
+    rc, out = run_live(cache, capsys, *argv)  # no_network: any fetch would fail the test
+    assert rc == 2 and needle in out["error"]["message"]
+
+
+def test_empty_cache_dir_is_refused(capsys):
+    rc = tr.main(["--cache-dir", "", "--format", "json", "search", "aws"])
+    assert rc == 2 and "empty" in json.loads(capsys.readouterr().out)["error"]["message"]
+
+
+def test_registry_host_prefix_is_accepted(cache, capsys):
+    rc, out = run_live(cache, capsys, "--offline", "versions",
+                       "registry.opentofu.org/terraform-aws-modules/vpc/aws")
+    assert rc == 0 and out["ok"]
+
+
+def test_doc_name_comes_from_the_version_index(tmp_path, monkeypatch, capsys):
+    idx = {"versions": [{"id": "v1.0.0"}], "warnings": []}
+    vidx = {"docs": {"resources": [{"name": "acme_widget"}], "datasources": []}}
+    _serve(monkeypatch, {"providers/acme/acme/index.json": (200, idx),
+                         "providers/acme/acme/v1.0.0/index.json": (200, vidx),
+                         "providers/acme/acme/v1.0.0/resources/acme_widget.md": (200, AWS_STYLE)})
+    rc, out = run_live(tmp_path, capsys, "inspect-resource", "acme_widget", "--provider", "acme/acme")
+    assert rc == 0 and out["data"]["arguments"]
+
+
+def test_404_says_when_the_name_is_the_other_kind(tmp_path, monkeypatch, capsys):
+    idx = {"versions": [{"id": "v1.0.0"}], "warnings": []}
+    vidx = {"docs": {"resources": [], "datasources": [{"name": "thing"}]}}
+    _serve(monkeypatch, {"providers/acme/acme/index.json": (200, idx),
+                         "providers/acme/acme/v1.0.0/index.json": (200, vidx)})
+    rc, out = run_live(tmp_path, capsys, "inspect-resource", "acme_thing", "--provider", "acme/acme")
+    assert rc == 1 and "--data-source" in out["error"]["message"]
+
+
+# ---------- --schema: fields from `tofu providers schema -json` ----------
+
+FAKE_SCHEMA = {"provider_schemas": {"registry.opentofu.org/hashicorp/aws": {
+    "resource_schemas": {"aws_widget": {"block": {
+        "attributes": {"name": {"type": "string", "required": True},
+                       "arn": {"type": "string", "computed": True},
+                       "tags": {"type": ["map", "string"], "optional": True}},
+        "block_types": {"rule": {"nesting_mode": "list", "min_items": 1, "max_items": 1,
+                                 "block": {"attributes": {"port": {"type": "number",
+                                                                   "optional": True}}}}}}}},
+    "data_source_schemas": {}}}}
+
+
+def _fake_tofu(tmp_path, schema=FAKE_SCHEMA):
+    script = tmp_path / "fake_tofu.py"
+    payload = tmp_path / "schema.json"
+    payload.write_text(json.dumps(schema))
+    script.write_text(f"#!{sys.executable}\nimport sys\n"
+                      f"if sys.argv[1:3] == ['providers', 'schema']:\n"
+                      f"    print(open({str(payload)!r}).read())\n")
+    script.chmod(0o755)
+    return script
+
+
+def test_schema_mode_returns_typed_fields_and_nesting(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("TOFU_BIN", str(_fake_tofu(tmp_path)))
+    _serve(monkeypatch, _aws_routes())
+    rc, out = run_live(tmp_path / "c", capsys, "inspect-resource", "aws_widget", "--schema")
+    assert rc == 0 and out["data"]["source"] == "schema"
+    args = {(a["block"], a["name"]): a for a in out["data"]["arguments"]}
+    assert args[(None, "name")]["required"] is True and args[(None, "name")]["type"] == "string"
+    assert args[(None, "rule")]["required"] is True and "max 1" in args[(None, "rule")]["type"]
+    assert ("rule", "port") in args
+    assert [a["name"] for a in out["data"]["attributes"]] == ["arn"]
+    assert out["provenance"]["source_kind"] == "tofu_provider_schema"
+    # second call is served from the schema cache, offline
+    rc, out = run_live(tmp_path / "c", capsys, "--offline", "inspect-resource", "aws_widget",
+                       "--schema")
+    assert rc == 0 and out["provenance"]["cached"] is True
+
+
+def test_schema_mode_names_close_matches(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("TOFU_BIN", str(_fake_tofu(tmp_path)))
+    _serve(monkeypatch, _aws_routes(**{
+        "providers/hashicorp/aws/v6.75.0/resources/widgte.md": (200, AWS_MD)}))
+    rc, out = run_live(tmp_path / "c", capsys, "inspect-resource", "aws_widgte", "--schema")
+    assert rc == 1 and "aws_widget" in out["error"]["message"]
+
+
+def test_schema_mode_without_tofu_is_a_usage_error(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("TOFU_BIN", "")
+    monkeypatch.setattr(tr.shutil, "which", lambda _: None)
+    _serve(monkeypatch, _aws_routes())
+    rc, out = run_live(tmp_path / "c", capsys, "inspect-resource", "aws_widget", "--schema")
+    assert rc == 2 and "tofu" in out["error"]["message"]
+
+
+def test_block_path_completion_survives_a_cycle_in_the_doc():
+    md = ("## Argument Reference\n\n* `a` - (Optional) A.\n  * `b` - (Optional) B.\n"
+          "    * `a` - (Optional) A again.\n\n### `b`\n\n* `x` - (Optional) X.\n")
+    doc = tr.parse_resource_doc(md)  # must return, not loop
+    assert any(f["name"] == "x" for f in doc["arguments"])
+
+
+def test_short_block_path_is_completed_from_the_docs_own_listing():
+    md = ("## Argument Reference\n\n* `outer` - (Optional) Outer.\n"
+          "  * `rule` - (Optional) A rule.\n\n### `rule`\n\n* `port` - (Optional) Port.\n")
+    w = _where(tr.parse_resource_doc(md))
+    assert w[("outer.rule", "port")]["placement"] == "certain"
+
+
+def test_values_list_only_when_the_parent_introduces_one():
+    md = ("## Argument Reference\n\n"
+          "* `opts` - (Optional) Tuning. The values that you specify override defaults.\n"
+          "\t* `boot_type` - Emulation type.\n"
+          "* `mode` - (Optional) The disk mode. Valid values are:\n"
+          "\t* `thin` - Allocated on demand.\n")
+    names = {(f["block"], f["name"]) for f in tr.parse_resource_doc(md)["arguments"]}
+    assert ("opts", "boot_type") in names     # a field, though the parent says "values"
+    assert ("mode", "thin") not in names      # a value, introduced as one
+
+
+def test_attributes_subheading_under_a_block_heading_exports_fields():
+    md = ("## Nested blocks\n\n### `pool`\n\n#### Arguments\n\n* `zone` - (Required) Zone.\n\n"
+          "#### Attributes\n\n* `uid` - The pool id.\n")
+    doc = tr.parse_resource_doc(md)
+    assert ("pool", "uid") in {(f["block"], f["name"]) for f in doc["attributes"]}
+    assert ("pool", "zone") in {(f["block"], f["name"]) for f in doc["arguments"]}
