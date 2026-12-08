@@ -1,15 +1,16 @@
 # terraform-registry
 
-Get accurate, current Terraform module and provider facts from the registry's JSON API —
-without scraping HTML or dumping pages into context.
+Get accurate, current Terraform module and provider facts from the JSON API of the
+registry. The tool does not scrape HTML and does not put whole pages into the context.
 
 Part of [claude-skills](../README.md).
 
 ## What it does
 
-`registry_helper.py` (stdlib-only) fetches the structured payload, filters it locally, and
-returns only the slice you asked for. Provider-agnostic: AWS, `google`, `azurerm`,
-GitLab, OpenStack, Kubernetes and the rest are just a path or query parameter.
+`registry_helper.py` uses the Python standard library only. It fetches the structured
+payload, filters it locally, and gives only the part that you ask for. It works with all
+providers: AWS, `google`, `azurerm`, GitLab, OpenStack, Kubernetes and the others are only
+a path or query parameter.
 
 ```bash
 tfreg search vpc --provider aws --limit 5
@@ -18,16 +19,20 @@ tfreg inspect-resource google_storage_bucket --filter name~location
 tfreg inspect-resource kubernetes_deployment --block spec.template.spec.container
 ```
 
-`--fields` and `--filter` run on the *already-fetched* payload, so you pay tokens only for
-the part you keep. That is the point of the skill: a module's full input list can be
-hundreds of entries, and you usually want four of them.
+`--fields` and `--filter` operate on the payload that the tool already fetched. Thus you
+use tokens only for the part that you keep. That is the purpose of the skill. The full input
+list of a module can have hundreds of entries, and you usually want four of them.
 
-Every fetch is cached as a provenance-stamped snapshot (`~/.cache/terraform-registry` by
-default), so repeat calls are offline and token-free. A pinned version is cached for good; a
-moving path (search, or an unversioned module, i.e. "latest") is re-fetched after
-`--max-age-hours` (default 24) and carries a cache-age warning when served from cache.
-`--offline` refuses to touch the network at all; `--refresh` bypasses the cache.
-Submodules use Terraform's `//` syntax (`.../eks/aws/21.30.2//modules/karpenter`).
+The tool caches each fetch as a snapshot with its provenance (`~/.cache/terraform-registry`
+by default). Thus repeated calls are offline and use no tokens for the fetch.
+
+- A pinned version stays in the cache permanently.
+- A moving path (a search, or an unversioned module, that is "latest") is fetched again
+  after `--max-age-hours` (default 24). When it comes from the cache, it has a cache-age
+  warning.
+- `--offline` does not use the network.
+- `--refresh` ignores the cache.
+- Submodules use the `//` syntax of Terraform (`.../eks/aws/21.30.2//modules/karpenter`).
 
 ### Two data planes, and the difference matters
 
@@ -36,51 +41,62 @@ Submodules use Terraform's `//` syntax (`.../eks/aws/21.30.2//modules/karpenter`
 | A module's inputs, outputs, versions | Registry **v1 JSON API** | `search`, `inspect-module` |
 | A resource's or data source's attributes and nested blocks (`aws_s3_bucket`) | **`terraform providers schema -json`** | `refresh-schema`, then `inspect-resource` |
 
-The registry API does **not** serve resource schemas. That half needs the `terraform` CLI
-once per provider to populate the cache; afterwards lookups are offline. Every field
-carries the dotted path of the nested block it belongs to, and the cached schema records
-the provider version. Providers are cached per namespace: pass `namespace/name`
-(`hetznercloud/hcloud`) for anything outside `hashicorp`.
+The registry API does **not** give resource schemas. For that half, the tool needs the
+`terraform` CLI one time for each provider, to fill the cache. After that, lookups are
+offline.
 
-**Fixed 2026-12-08:** before this, `inspect-resource` returned only top-level attributes and
-silently dropped every nested block (`kubernetes_deployment` showed 2 fields and no `spec`).
-An answer about a nested argument from an earlier version of this tool should be checked
-again.
+- Each field has the dotted path of the nested block that contains it.
+- The cached schema records the provider version.
+- The output shows deprecated resources and attributes, with the provider's message, and
+  marks write-only attributes.
+- Each namespace has its own cache file. For a provider outside `hashicorp`, give
+  `namespace/name` (`hetznercloud/hcloud`).
+- `refresh-schema` keeps provider binaries in its own directory in the cache, and parallel
+  runs wait for each other. It does not use your terraform plugin cache.
+
+**Fixed on 2026-12-08:** before this date, `inspect-resource` gave only top-level
+attributes. It dropped all nested blocks and gave no warning (`kubernetes_deployment`
+showed 2 fields and no `spec`). Check again any answer about a nested argument that came
+from an earlier version of this tool.
 
 ## What it does NOT do
 
-- **It does not write, edit or apply Terraform.** It reads the registry and returns facts.
-- **It does not scrape.** If a call fails, the fix is the runner or the path — never
-  falling back to `registry.terraform.io`'s HTML, which defeats the entire design.
-- **It does not judge module quality.** Search returns what the registry ranks; whether a
-  module is well maintained is your call.
-- **It holds no org-specific logic.** Catalog audits, scaffolding and house conventions
-  belong in your own repo, calling this as a generic client.
+- **It does not write, edit or apply Terraform.** It reads the registry and gives facts.
+- **It does not scrape.** If a call fails, correct the runner or the path. Do not use the
+  HTML of `registry.terraform.io` instead, because that defeats the design.
+- **It does not judge module quality.** Search gives the order that the registry gives. You
+  decide if a module is well maintained.
+- **It contains no organisation-specific logic.** Catalog audits, scaffolding and house
+  conventions belong in your own repository, which calls this tool as a generic client.
 
 ## Requirements
 
-- Python 3.11 or later. `uv` preferred, but the script is stdlib-only so `python3` works too.
-- The `terraform` CLI, **only** for `refresh-schema` — the module side needs nothing.
-- Network access on first fetch of any given payload; everything after that can be
+- Python 3.11 or later. `uv` is preferred. The script uses the standard library only, so
+  `python3` also works.
+- The `terraform` CLI, **only** for `refresh-schema`. The module side does not need it.
+- Network access for the first fetch of each payload. After that, all calls can use
   `--offline`.
 
-Call the script by **absolute path**. You will normally be working inside some other
-repo, where a relative path silently fails to resolve. [`SKILL.md`](./SKILL.md) has the
-`tfreg` shell-function recipe and explains why it is a function rather than a variable.
+Call the script by its **absolute path**. You usually work in a different repository, and
+there a relative path does not resolve and gives no clear error. [`SKILL.md`](./SKILL.md)
+has the `tfreg` shell-function recipe, and tells why it is a function and not a variable.
 
 ## Output contract
 
-`--format json` emits a stable envelope with a `provenance` block carrying `source_url`,
-`source_kind`, `retrieved_at` and whether the answer came from cache — so a fact can be
-cited rather than asserted. `--format text` (the default) is for humans. Exit codes:
-`0` ok, `1` not found, `2` usage, `3` network, registry, terraform or local error.
+`--format json` gives a stable envelope with a `provenance` block. The block contains
+`source_url`, `source_kind`, `retrieved_at`, and whether the answer came from the cache.
+Thus you can cite a fact, not only state it. Errors, including argument errors, also come
+back as the envelope. `--format text` (the default) is for people to read.
+
+Exit codes: `0` ok, `1` not found, `2` usage, `3` network, registry, terraform or local
+error.
 
 ## How it fits
 
-It is a concrete **producer** for [`source-snapshot`](../source-snapshot) — its cached
-payloads *are* snapshots — and a citable source for fact-checking IaC claims. Pin
-behaviour by inspecting a specific version (`.../aws/5.8.1`) and committing the cached
-payload; that snapshot becomes a stable, quotable fact.
+It is a **producer** for [`source-snapshot`](../source-snapshot): its cached payloads are
+snapshots. It is also a source that you can cite when you check facts about IaC. To make a
+fact stable, inspect a specific version (`.../aws/5.8.1`) and commit the cached payload.
+That snapshot is then a stable fact that you can quote.
 
-Tests, both offline: `cd evals && uv run python grade.py` and
+There are two offline test sets: `cd evals && uv run python grade.py` and
 `uv run --with pytest python -m pytest terraform-registry/tests -q`.

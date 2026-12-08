@@ -58,6 +58,12 @@ SCHEMA_BLOCK = {
         "name": {"type": "string", "required": True},
         "tags": {"type": ["map", "string"], "optional": True},
         "password": {"type": "string", "optional": True, "sensitive": True},
+        "password_wo": {"type": "string", "optional": True, "write_only": True},
+        "legacy": {"type": "string", "optional": True, "deprecated": True,
+                   "deprecation_message": "Use name instead."},
+        "meta": {"computed": True, "nested_type": {
+            "nesting_mode": "single",
+            "attributes": {"cdn_only": {"type": "bool", "computed": True}}}},
         "settings": {"optional": True, "nested_type": {
             "nesting_mode": "single",
             "attributes": {"ipv4_only": {"type": "bool", "optional": True}}}},
@@ -151,7 +157,9 @@ def test_legacy_cache_file_still_works_with_a_version_warning(tmp_path, capsys):
 
 def test_missing_schema_names_the_refresh_command(tmp_path, capsys):
     rc, out = run(tmp_path, capsys, "inspect-resource", "linode_instance")
-    assert rc == 1 and "refresh-schema --provider <namespace>/linode" in out["error"]["message"]
+    msg = out["error"]["message"]
+    assert rc == 1 and "refresh-schema --provider hashicorp/linode" in msg
+    assert "<" not in msg  # no placeholder an agent could paste into a shell
 
 
 def test_damaged_schema_file_is_an_error_not_a_traceback(tmp_path, capsys):
@@ -303,3 +311,122 @@ def test_counts_report_shown_and_total(tmp_path, capsys, monkeypatch):
 def test_offline_and_refresh_together_is_a_usage_error(tmp_path, capsys):
     rc, out = run(tmp_path, capsys, "--offline", "--refresh", "search", "vpc")
     assert rc == 2
+
+
+# ---------- second black-box round (2026-12-08) ----------
+
+def seed_raw(cache: Path, ns: str, name: str, resources: dict, **extra):
+    d = cache / "schemas"
+    d.mkdir(parents=True, exist_ok=True)
+    body = {"_provider": name, "_namespace": ns, "_version": "1.0.0",
+            "_source": f"registry.terraform.io/{ns}/{name}", "_retrieved_at": rh._now(),
+            "resources": resources, "data_sources": {}, **extra}
+    (d / f"{ns}__{name}.json").write_text(json.dumps(body))
+
+
+def test_deprecated_resource_says_so_with_its_message(tmp_path, capsys):
+    seed_raw(tmp_path, "acme", "acme", {"acme_card": {
+        "deprecated": True, "deprecation_message": "This resource no longer works.",
+        "attributes": {"id": {"type": "string", "computed": True}}}})
+    rc, out = run(tmp_path, capsys, "inspect-resource", "acme_card", "--provider", "acme/acme")
+    assert rc == 0 and out["warnings"][0] == ("this resource is deprecated: "
+                                              "This resource no longer works.")
+
+
+def test_write_only_and_attribute_deprecation_message(tmp_path, capsys):
+    seed_schema(tmp_path, "acme", "acme")
+    rc, out = run(tmp_path, capsys, "inspect-resource", "acme_widget", "--provider", "acme/acme")
+    attrs = {(a["block"], a["name"]): a for a in out["data"]["attributes"]}
+    assert attrs[(None, "password_wo")]["write_only"] is True
+    assert attrs[(None, "password")]["write_only"] is False
+    assert attrs[(None, "legacy")]["deprecation_message"] == "Use name instead."
+    assert any("write-only" in w for w in out["warnings"])
+
+
+def test_block_selects_a_nested_attribute(tmp_path, capsys):
+    seed_schema(tmp_path, "acme", "acme")
+    rc, out = run(tmp_path, capsys, "inspect-resource", "acme_widget", "--provider", "acme/acme",
+                  "--block", "meta")
+    assert rc == 0 and [a["name"] for a in out["data"]["attributes"]] == ["cdn_only"]
+
+
+def test_unknown_block_on_a_big_resource_names_close_ones_not_all(tmp_path, capsys):
+    many = {f"b{i:02d}": {"nesting_mode": "list", "block": {}} for i in range(60)}
+    seed_raw(tmp_path, "acme", "acme", {"acme_big": {"block_types": many}})
+    rc, out = run(tmp_path, capsys, "inspect-resource", "acme_big", "--provider", "acme/acme",
+                  "--block", "b0")
+    msg = out["error"]["message"]
+    assert rc == 2 and "60 blocks" in msg and len(msg) < 400
+
+
+@pytest.mark.parametrize("bad", [
+    {"attributes": {"x": None}},
+    {"attributes": {"x": {"type": "string", "description": 5}}, "block_types": {"b": None}},
+    {"block_types": {"b": {"nesting_mode": "list", "min_items": "one", "block": {}}}},
+    {"attributes": "nope"},
+])
+def test_wrong_inner_types_are_a_damaged_cache_not_a_traceback(tmp_path, capsys, bad):
+    seed_raw(tmp_path, "acme", "acme", {"acme_x": bad})
+    rc, out = run(tmp_path, capsys, "inspect-resource", "acme_x", "--provider", "acme/acme")
+    assert rc == 1 and "damaged" in out["error"]["message"]
+
+
+def test_old_schema_and_refresh_flag_warn(tmp_path, capsys):
+    seed_raw(tmp_path, "acme", "acme", {"acme_x": {}})
+    path = tmp_path / "schemas" / "acme__acme.json"
+    body = json.loads(path.read_text())
+    body["_retrieved_at"] = "2024-01-01T00:00:00Z"
+    path.write_text(json.dumps(body))
+    rc, out = run(tmp_path, capsys, "--refresh", "inspect-resource", "acme_x", "--provider",
+                  "acme/acme")
+    assert rc == 0
+    assert any("days old" in w for w in out["warnings"])
+    assert any("--refresh does not apply" in w for w in out["warnings"])
+
+
+@pytest.mark.parametrize("argv", [["inspect-resource"], ["search", "vpc", "--limit", "abc"],
+                                  ["bogus"]])
+def test_usage_errors_are_json_under_format_json(tmp_path, argv):
+    import subprocess
+    proc = subprocess.run([sys.executable, str(CLI), "--cache-dir", str(tmp_path),
+                           "--format", "json", *argv], capture_output=True, text=True, check=False)
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 2 and out["ok"] is False and out["error"]["code"] == 2
+
+
+def test_refresh_schema_uses_its_own_plugin_dir_and_strips_colour(tmp_path, capsys, monkeypatch):
+    env_log = tmp_path / "env.txt"
+    script = tmp_path / "tf.py"
+    script.write_text(
+        f"#!{sys.executable}\nimport os, sys\n"
+        f"open({str(env_log)!r}, 'w').write(os.environ.get('TF_PLUGIN_CACHE_DIR', ''))\n"
+        "sys.stderr.write('\\x1b[31mError:\\x1b[0m no such provider')\nsys.exit(1)\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("TERRAFORM_BIN", str(script))
+    rc, out = run(tmp_path / "c", capsys, "refresh-schema", "--provider", "hashicorp/null")
+    assert rc == 3 and "\x1b" not in out["error"]["message"]
+    assert env_log.read_text() == str(tmp_path / "c" / "plugins")
+
+
+def test_parallel_refresh_schema_runs_do_not_overlap(tmp_path):
+    """The fake terraform fails if another copy is inside `init` at the same time."""
+    import subprocess
+    marker = tmp_path / "busy"
+    schema = {"provider_schemas": {"registry.terraform.io/hashicorp/null": {
+        "resource_schemas": {}, "data_source_schemas": {}}}}
+    script = tmp_path / "tf.py"
+    script.write_text(
+        f"#!{sys.executable}\nimport os, sys, time, json\n"
+        f"m = {str(marker)!r}\n"
+        "if sys.argv[1] == 'init':\n"
+        "    if os.path.exists(m):\n        sys.stderr.write('overlap'); sys.exit(1)\n"
+        "    open(m, 'w').close(); time.sleep(0.3); os.remove(m)\n"
+        f"else:\n    print(json.dumps({schema!r}))\n")
+    script.chmod(0o755)
+    env = {**__import__("os").environ, "TERRAFORM_BIN": str(script)}
+    procs = [subprocess.Popen([sys.executable, str(CLI), "--cache-dir", str(tmp_path / "c"),
+                               "refresh-schema", "--provider", "hashicorp/null"], env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+             for _ in range(4)]
+    codes = [p.wait(timeout=60) for p in procs]
+    assert codes == [0, 0, 0, 0], [p.stderr.read() for p in procs]

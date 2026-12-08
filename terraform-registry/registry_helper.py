@@ -25,6 +25,7 @@ Exit codes: 0 ok | 1 not-found | 2 usage | 3 network/registry/local error.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -388,6 +389,19 @@ def type_str(t) -> str | None:
     return json.dumps(t)
 
 
+def _dict(v) -> dict:
+    """A schema object, or {} for a missing one. Anything else is a damaged cache."""
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        raise ValueError(f"expected an object, got {type(v).__name__}")
+    return v
+
+
+def _text(v) -> str:
+    return v.strip() if isinstance(v, str) else ""
+
+
 def flatten_block(block: dict, path: str | None = None) -> tuple[list, list]:
     """A schema block -> (attributes, blocks), each item carrying `block`: the dotted
     path of the block it sits in (None = top level).
@@ -395,31 +409,41 @@ def flatten_block(block: dict, path: str | None = None) -> tuple[list, list]:
     Nested blocks (block_types) and nested attributes (nested_type, plugin-framework
     providers) are walked, so `spec.template.spec.container` fields are reachable."""
     attrs, blocks = [], []
-    for name, a in sorted((block.get("attributes") or {}).items()):
+    for name, a in sorted(_dict(block.get("attributes")).items()):
+        if not isinstance(a, dict):
+            raise ValueError(f"attribute {name!r} is not an object")
         here = f"{path}.{name}" if path else name
         item = {"name": name, "block": path,
                 "required": bool(a.get("required")), "optional": bool(a.get("optional")),
                 "computed": bool(a.get("computed")), "sensitive": bool(a.get("sensitive")),
+                "write_only": bool(a.get("write_only")),
                 "deprecated": bool(a.get("deprecated")),
-                "description": (a.get("description") or "").strip()}
+                "description": _text(a.get("description"))}
+        if a.get("deprecation_message"):
+            item["deprecation_message"] = _text(a["deprecation_message"])
         if "nested_type" in a:
-            nt = a["nested_type"] or {}
+            nt = _dict(a["nested_type"])
             item["type"] = f"nested {nt.get('nesting_mode', '?')}"
-            sub_a, sub_b = flatten_block({"attributes": nt.get("attributes") or {}}, here)
+            sub_a, sub_b = flatten_block({"attributes": _dict(nt.get("attributes"))}, here)
             attrs.append(item)
             attrs += sub_a
             blocks += sub_b
             continue
         item["type"] = type_str(a.get("type"))
         attrs.append(item)
-    for name, bt in sorted((block.get("block_types") or {}).items()):
+    for name, bt in sorted(_dict(block.get("block_types")).items()):
+        if not isinstance(bt, dict):
+            raise ValueError(f"block {name!r} is not an object")
         here = f"{path}.{name}" if path else name
-        lo, hi = bt.get("min_items", 0) or 0, bt.get("max_items", 0) or 0
-        inner = bt.get("block") or {}
-        blocks.append({"name": name, "block": path, "nesting": bt.get("nesting_mode"),
-                       "min_items": lo, "max_items": hi, "required": lo >= 1,
-                       "deprecated": bool(inner.get("deprecated")),
-                       "description": (inner.get("description") or "").strip()})
+        lo, hi = int(bt.get("min_items") or 0), int(bt.get("max_items") or 0)
+        inner = _dict(bt.get("block"))
+        item = {"name": name, "block": path, "nesting": bt.get("nesting_mode"),
+                "min_items": lo, "max_items": hi, "required": lo >= 1,
+                "deprecated": bool(inner.get("deprecated")),
+                "description": _text(inner.get("description"))}
+        if inner.get("deprecation_message"):
+            item["deprecation_message"] = _text(inner["deprecation_message"])
+        blocks.append(item)
         sub_a, sub_b = flatten_block(inner, here)
         attrs += sub_a
         blocks += sub_b
@@ -492,10 +516,14 @@ def cmd_inspect_resource(args) -> int:
                 + ", ".join(p.name for p in ambiguous)
                 + "; pass --provider namespace/name", EXIT_USAGE)
         if schema_file is None:
-            addr = f"{ns}/{name}" if ns else f"<namespace>/{name}"
-            raise RegistryError(
-                f"no cached schema for provider '{addr}'. Run: registry_helper.py "
-                f"refresh-schema --provider {addr}", EXIT_NOT_FOUND)
+            if ns:
+                how = f"Run: registry_helper.py refresh-schema --provider {ns}/{name}"
+            else:
+                how = (f"Run: registry_helper.py refresh-schema --provider hashicorp/{name} "
+                       "for a HashiCorp provider. For any other, pass its namespace, e.g. "
+                       f"--provider hetznercloud/hcloud")
+            raise RegistryError(f"no cached schema for provider '{name}'. {how}",
+                                EXIT_NOT_FOUND)
         schema = _read_json(schema_file)
         if not (isinstance(schema, dict) and isinstance(schema.get(kind), dict)):
             raise RegistryError(f"the cached schema {schema_file} is damaged; run "
@@ -515,15 +543,37 @@ def cmd_inspect_resource(args) -> int:
     except RegistryError as e:
         return fail("inspect-resource", e, args.format)
 
-    attrs, blocks = flatten_block(res)
+    try:
+        attrs, blocks = flatten_block(res)
+    except (ValueError, TypeError) as e:
+        return fail("inspect-resource", RegistryError(
+            f"the cached schema {schema_file} is damaged ({e}); run refresh-schema again",
+            EXIT_NOT_FOUND), args.format)
     warnings = []
+    if res.get("deprecated"):
+        msg = _text(res.get("deprecation_message"))
+        warnings.insert(0, f"this {noun} is deprecated" + (f": {msg}" if msg else ""))
+    if any(a["write_only"] for a in attrs):
+        warnings.append("write-only attributes (write_only: true) are sent to the provider "
+                        "but never stored in state or plan; they need Terraform 1.11 or later")
+    age = _age_hours(schema.get("_retrieved_at"))
+    if age is None or age > 24 * 30:
+        warnings.append(f"the cached schema is {'of unknown age' if age is None else f'{age / 24:.0f} days old'}"
+                        f"; refresh-schema --provider {schema.get('_namespace') or ns or 'hashicorp'}"
+                        f"/{name} updates it")
+    if getattr(args, "refresh", False):
+        warnings.append("--refresh does not apply to inspect-resource, which reads the cached "
+                        "schema; run refresh-schema to update it")
     if args.block is not None:
+        # nested attributes (plugin-framework providers) hold fields too, so they count
         paths = {b["block"] + "." + b["name"] if b["block"] else b["name"] for b in blocks}
+        paths |= {a["block"] + "." + a["name"] if a["block"] else a["name"]
+                  for a in attrs if str(a.get("type") or "").startswith("nested")}
         wanted = args.block.strip(".")
         if wanted and wanted not in paths:
             return fail("inspect-resource", RegistryError(
-                f"no block '{wanted}' in {args.resource}; blocks: "
-                + (", ".join(sorted(paths)) or "none"), EXIT_USAGE), args.format)
+                f"no block '{wanted}' in {args.resource}; "
+                + _close_list(wanted, sorted(paths)), EXIT_USAGE), args.format)
         attrs = [a for a in attrs if (a["block"] or "") == wanted]
         blocks = [b for b in blocks if (b["block"] or "") == wanted]
     attrs = _apply_filter(attrs, args.filter)
@@ -547,6 +597,19 @@ def cmd_inspect_resource(args) -> int:
     return EXIT_OK
 
 
+def _close_list(wanted: str, paths: list) -> str:
+    """The blocks to suggest: all of them when few, else the closest, so a big resource
+    does not put 10 KB of paths into one error message."""
+    if len(paths) <= 20:
+        return "blocks: " + (", ".join(paths) or "none")
+    import difflib
+    close = [p for p in paths if p.endswith("." + wanted) or wanted in p]
+    close += [p for p in difflib.get_close_matches(wanted, paths, n=8, cutoff=0.5)
+              if p not in close]
+    return (f"{len(paths)} blocks; close: " + ", ".join(close[:10]) if close
+            else f"{len(paths)} blocks, none close; list them with --format json")
+
+
 def _lock_version(workdir: str, ns: str, name: str) -> str | None:
     """The provider version terraform selected, from the lock file it wrote."""
     try:
@@ -558,10 +621,25 @@ def _lock_version(workdir: str, ns: str, name: str) -> str | None:
     return m.group(1) if m else None
 
 
+@contextlib.contextmanager
+def _locked(path: Path):
+    """An exclusive lock on a file for the duration of a with-block (POSIX flock).
+    Where fcntl does not exist (Windows) it does nothing: runs are then not serialised."""
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    with open(path, "a", encoding="utf-8") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        yield  # closing the file releases the lock
+
+
 def _tf_error(stderr: str) -> str:
     """terraform's error, de-boxed and on one line, keeping the part that names the fix
     ("Did you intend to use hetznercloud/hcloud?")."""
-    text = re.sub(r"[╷│╵]", " ", stderr or "")
+    text = re.sub(r"\x1b\[[0-9;]*m", "", stderr or "")  # colour codes
+    text = re.sub(r"[╷│╵]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     if len(text) <= 1200:
         return text
@@ -581,16 +659,24 @@ def cmd_refresh_schema(args) -> int:
         out = _schema_file(args, ns, name)
         tf = os.environ.get("TERRAFORM_BIN") or "terraform"
         version_line = f'\n      version = "{args.version}"' if args.version else ""
-        with tempfile.TemporaryDirectory(prefix="terraform-registry-") as td:
+        # terraform's plugin cache is not safe for concurrent use: parallel runs sharing
+        # ~/.terraform.d/plugin-cache failed and left a provider binary that no longer ran.
+        # So the tool keeps its own cache under --cache-dir and serialises access to it.
+        plugins = Path(args.cache_dir) / "plugins"
+        plugins.mkdir(parents=True, exist_ok=True)
+        env = {**os.environ, "TF_PLUGIN_CACHE_DIR": str(plugins), "TF_IN_AUTOMATION": "1"}
+        with tempfile.TemporaryDirectory(prefix="terraform-registry-") as td, \
+                _locked(plugins / ".lock"):
             Path(td, "main.tf").write_text(
                 f'terraform {{\n  required_providers {{\n    p = {{\n'
                 f'      source = "{ns}/{name}"{version_line}\n    }}\n  }}\n}}\n',
                 encoding="utf-8")
             try:
                 subprocess.run([tf, "init", "-input=false", "-no-color", "-backend=false"],
-                               cwd=td, check=True, capture_output=True, text=True, timeout=900)
-                res = subprocess.run([tf, "providers", "schema", "-json"], cwd=td, check=True,
-                                     capture_output=True, text=True, timeout=900)
+                               cwd=td, env=env, check=True, capture_output=True, text=True,
+                               timeout=900)
+                res = subprocess.run([tf, "providers", "schema", "-json"], cwd=td, env=env,
+                                     check=True, capture_output=True, text=True, timeout=900)
             except FileNotFoundError as e:
                 raise RegistryError("terraform CLI not found on PATH (or TERRAFORM_BIN)",
                                     EXIT_NET) from e
@@ -664,7 +750,7 @@ def _render_text(command, data, provenance, warnings) -> str:
                      f"{len(data['attributes'])} attribute(s), {len(data['blocks'])} block(s)")
         for a in data["attributes"]:
             flags = ",".join(f for f in ("required", "optional", "computed", "sensitive",
-                                         "deprecated") if a.get(f))
+                                         "write_only", "deprecated") if a.get(f))
             where = f"{a['block']}." if a.get("block") else ""
             lines.append(f"  {where}{a['name']}: {a.get('type')} [{flags}]")
         for b in data["blocks"]:
@@ -697,11 +783,25 @@ def _global_options(p: argparse.ArgumentParser, *, top: bool) -> None:
     p.add_argument("--format", choices=["text", "json"], default=d("text"))
 
 
+class _Parser(argparse.ArgumentParser):
+    """argparse that answers in the JSON envelope when --format json was asked for."""
+
+    def error(self, message):
+        argv = sys.argv[1:]
+        if any(a == "--format=json" for a in argv) or any(
+                a == "--format" and argv[i + 1:i + 2] == ["json"] for i, a in enumerate(argv)):
+            sub = self.prog.split()[-1]
+            fail(sub if sub != "registry_helper.py" else "registry_helper",
+                 RegistryError(message, EXIT_USAGE), "json")
+            sys.exit(EXIT_USAGE)
+        super().error(message)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="registry_helper.py",
+    p = _Parser(prog="registry_helper.py",
                                 description="Provider-agnostic Terraform Registry CLI")
     _global_options(p, top=True)
-    sub = p.add_subparsers(dest="command", required=True, title="commands",
+    sub = p.add_subparsers(dest="command", required=True, title="commands", parser_class=_Parser,
                            metavar="{search,inspect-module,inspect-resource,refresh-schema}")
 
     def cmd(name, **kw):
