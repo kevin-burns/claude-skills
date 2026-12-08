@@ -159,6 +159,97 @@ Read-Only:
 """
 
 
+FLAG_FIRST_STYLE = """## Argument Reference
+
+* `private_cluster_config` - (Optional) Configuration for private clusters.
+    Structure is documented below.
+
+<a name="nested_private_cluster_config"></a>The `private_cluster_config` block supports:
+
+* `enable_private_nodes` (Optional) - Enables the private cluster feature,
+    creating a private endpoint on the cluster.
+
+* `master_ipv4_cidr_block` (Optional) - The IP range for the hosted master network.
+
+* `gpu_sharing_strategy` (Required) - The type of GPU sharing strategy. Accepted values are:
+    * `"TIME_SHARING"`: Allow multiple containers to have time-shared access.
+    * `MPS`: Allow multiple containers to share one GPU.
+
+Wrapped prose that mentions
+`google_container_node_pool` objects with no default node pool must not open a block.
+
+* `peering_name` - The name of the peering.
+"""
+
+INDENTED_STYLE = """## Argument Reference
+
+* `agent_config` - (Optional) (Updatable) Configuration options for the agent.
+\t* `are_all_plugins_disabled` - (Optional) (Updatable) Whether all plugins are disabled.
+
+\t\tA continuation paragraph after a blank line.
+\t* `plugins_config` - (Optional) (Updatable) The configuration of plugins.
+\t\t* `desired_state` - (Required) (Updatable) Whether the plugin should be enabled.
+* `availability_domain` - (Required) The availability domain.
+- `network_attachments` - (Optional, List) The network attachments.
+  Nested schema for **network_attachments**:
+  - `virtual_network_interface` - (Required, List) The details of the interface.
+    Nested schema for **virtual_network_interface**:
+    - `enable_infrastructure_nat`- (Optional, Boolean) If true, NAT is performed.
+    - `ips`  (Optional, Set) Additional IP addresses.
+- `availability_policy_host_failure` - (Deprecated, Optional, String) Old field.
+- `legacy_profile` - (Deprecated, Required, String) Old required field.
+* `y_axis_left_min`, `y_axis_left_max` - (Optional) Bounds of the left Y axis.
+"""
+
+SECTIONS_STYLE = """# thing
+
+## Example Usage
+
+* `example_only` - (Required) not a field.
+
+## Argument Reference
+
+* `name` - (Required) The name.
+
+## Attribute Reference
+
+* `id` - The ID.
+
+### Nested `widget` blocks
+
+* `title` - (Required) A title for the widget.
+
+## Creating from a Template
+
+* `clone` - (Optional) Clone settings.
+* `dns_suffix_list` - A list of DNS search domains.
+* `ipv4_netmask` The IPv4 subnet mask, in bits.
+* `prose_only` is a sentence in a list, not a field.
+
+## Required Capabilities
+
+### Custom Metadata Configuration Options
+
+* `max_versions` - (Optional) The number of versions to keep.
+
+## Timeouts
+
+* `create` - (Default `10m`) How long to wait.
+
+## Import
+
+* `ignored` - (Required) not a field.
+"""
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """No test reaches the network unless it installs a fake with _serve()."""
+    def refuse(path, url, stale):
+        raise AssertionError(f"test tried to fetch {url}")
+    monkeypatch.setattr(tr.Fetcher, "_http_get", staticmethod(refuse))
+
+
 def _names(items, block=None):
     return [i["name"] for i in items if i["block"] == block]
 
@@ -181,7 +272,8 @@ def test_azurerm_style_plural_headings_and_block_sentences():
     assert _names(doc["arguments"]) == ["name", "network_rules"]
     assert _names(doc["arguments"], "network_rules") == ["default_action", "ip_rules"]
     assert _names(doc["attributes"]) == ["id"]
-    assert "create" not in [a["name"] for a in doc["arguments"]]  # Timeouts is not arguments
+    # Timeouts are settable arguments of a `timeouts` block, so they are reported as such.
+    assert _names(doc["arguments"], "timeouts") == ["create"]
 
 
 def test_google_style_anchors_continuations_and_flags():
@@ -250,12 +342,75 @@ def test_resolved_version_from_registry_is_validated(tmp_path):
     _seed(tmp_path, "providers/hashicorp/aws/index.json", {"versions": [{"id": "v1.0.0+x"}]},
           tr._now())
     rc, out = run(tmp_path, "inspect-resource", "aws_vpc")
-    assert rc == 1 and "offline" in out["error"]["message"]  # passed the check, then cache miss
+    assert rc == tr.EXIT_NOT_CACHED  # passed the name check, then missed the cache
 
 
 def test_check_names_accepts_real_names():
     tr.check_names("terraform-aws-modules", "vpc", "aws", "v6.9.0", "storage_account", "flow-log",
                    "v1.2.3+build.7")
+
+
+def test_flag_before_dash_and_continuations():
+    doc = tr.parse_resource_doc(FLAG_FIRST_STYLE)
+    args = {(a["block"], a["name"]): a for a in doc["arguments"]}
+    assert _names(doc["arguments"], "private_cluster_config") == [
+        "enable_private_nodes", "master_ipv4_cidr_block", "gpu_sharing_strategy", "peering_name"]
+    assert args[("private_cluster_config", "enable_private_nodes")]["required"] is False
+    assert args[("private_cluster_config", "enable_private_nodes")]["description"].endswith(
+        "private endpoint on the cluster.")
+    assert args[("private_cluster_config", "peering_name")]["required"] is None
+
+
+def test_enum_values_are_not_fields():
+    every = [a["name"] for a in tr.parse_resource_doc(FLAG_FIRST_STYLE)["arguments"]]
+    assert '"TIME_SHARING"' not in every and "MPS" not in every
+
+
+def test_prose_mentioning_a_name_does_not_open_a_block():
+    doc = tr.parse_resource_doc(FLAG_FIRST_STYLE)
+    assert all(a["block"] != "google_container_node_pool" for a in doc["arguments"])
+
+
+def test_indentation_nests_tabs_and_spaces():
+    doc = tr.parse_resource_doc(INDENTED_STYLE)
+    args = {(a["block"], a["name"]): a for a in doc["arguments"]}
+    assert _names(doc["arguments"], "agent_config") == ["are_all_plugins_disabled", "plugins_config"]
+    assert _names(doc["arguments"], "agent_config.plugins_config") == ["desired_state"]
+    assert _names(doc["arguments"])[:2] == ["agent_config", "availability_domain"]
+    # the nested bullet must not be glued onto its parent's description
+    assert "are_all_plugins_disabled" not in args[(None, "agent_config")]["description"]
+    assert args[(None, "agent_config")]["flags"] == "Optional; Updatable"
+
+
+def test_ibm_nested_schema_lines_and_missing_separators():
+    doc = tr.parse_resource_doc(INDENTED_STYLE)
+    args = {(a["block"], a["name"]): a for a in doc["arguments"]}
+    assert _names(doc["arguments"], "network_attachments") == ["virtual_network_interface"]
+    assert _names(doc["arguments"], "network_attachments.virtual_network_interface") == [
+        "enable_infrastructure_nat", "ips"]
+    assert args[(None, "availability_policy_host_failure")]["required"] is False  # Deprecated, Optional
+    assert args[(None, "legacy_profile")]["required"] is True  # Required need not come first
+    assert not any("Nested schema" in a["description"] for a in doc["arguments"])
+
+
+def test_one_bullet_several_names():
+    names = _names(tr.parse_resource_doc(INDENTED_STYLE)["arguments"])
+    assert "y_axis_left_min" in names and "y_axis_left_max" in names
+
+
+def test_sections_beyond_the_reference_headings():
+    doc = tr.parse_resource_doc(SECTIONS_STYLE)
+    args = {(a["block"], a["name"]): a for a in doc["arguments"]}
+    assert ("widget", "title") in args            # an argument documented under attributes
+    assert [a["name"] for a in doc["attributes"]] == ["id"]
+    assert args[(None, "clone")]["heading"] == "Creating from a Template"
+    assert args[(None, "max_versions")]["heading"] == "Custom Metadata Configuration Options"
+    assert args[("timeouts", "create")]["flags"] == "Default `10m`"
+    every = {a["name"] for a in doc["arguments"] + doc["attributes"]}
+    assert not every & {"example_only", "ignored", "prose_only", "dns_suffix_list", "ipv4_netmask"}
+    # an unflagged bullet with a description outside the reference sections is reported
+    # ... with a separator, or with no separator but a sentence after the name (vsphere)
+    assert [u["text"][:16] for u in doc["unparsed"]] == ["* `dns_suffix_li", "* `ipv4_netmask`"]
 
 
 def test_attributes_carry_no_required_flag():
@@ -275,7 +430,8 @@ def test_unrecognised_doc_yields_nothing_but_keeps_raw_section():
 @pytest.mark.parametrize("cty,hcl", [
     ("string", "string"),
     (["list", "string"], "list(string)"),
-    (["map", ["map", "dynamic"]], "map(map(dynamic))"),
+    (["map", ["map", "dynamic"]], "map(map(any))"),
+    ("dynamic", "any"),
     (["object", {"a": "string", "b": "number"}, ["b"]], "object({a = string, b = optional(number)})"),
     (["tuple", ["string", "bool"]], "tuple([string, bool])"),
     (None, None),
@@ -357,10 +513,11 @@ def test_offline_serves_stale_moving_path_with_age_warning(tmp_path):
     assert prov["cached"] and "cache age" in tr._cache_warnings(prov)[0]
 
 
-def test_offline_miss_is_not_found(tmp_path):
+def test_offline_miss_is_not_cached_never_not_found(tmp_path):
+    # An agent reads exit 1 as "does not exist". A cold cache must not say that.
     with pytest.raises(tr.RegistryError) as e:
         tr.Fetcher(tmp_path, offline=True, refresh=False, max_age_h=24).get("nope", moving=True)
-    assert e.value.code == tr.EXIT_NOT_FOUND
+    assert e.value.code == tr.EXIT_NOT_CACHED != tr.EXIT_NOT_FOUND
 
 
 # ---------- CLI end to end, offline ----------
@@ -443,12 +600,200 @@ def test_cli_inspect_resource_block_and_section(cache):
     assert "attributes" not in out["data"]
 
 
-def test_cli_inspect_resource_404_suggests_close_names(cache, monkeypatch):
-    # Offline, the .md is simply not cached, which is the same not-found path as a live 404.
-    rc, out = run(cache, "inspect-resource", "aws_widgets")
+def _serve(monkeypatch, routes: dict):
+    """Replace the network: path -> (status, body). Anything unlisted is a 404."""
+    def fake(path, url, stale):
+        status, body = routes.get(path.removeprefix(tr.API_ROOT + "/"), (404, "Not Found"))
+        return status, body if isinstance(body, str) else json.dumps(body)
+    monkeypatch.setattr(tr.Fetcher, "_http_get", staticmethod(fake))
+
+
+def run_live(cache, capsys, *argv):
+    rc = tr.main(["--cache-dir", str(cache), "--format", "json", *argv])
+    return rc, json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("typo", ["aws_widgets", "aws_widegt"])
+def test_cli_inspect_resource_404_suggests_close_names(cache, monkeypatch, capsys, typo):
+    _serve(monkeypatch, {})  # every .md 404s; the version index is already cached
+    rc, out = run_live(cache, capsys, "inspect-resource", typo)
     assert rc == 1 and "widget" in out["error"]["message"]
 
 
 def test_cli_unknown_prefix_needs_provider(cache):
     rc, out = run(cache, "inspect-resource", "github_repository")
     assert rc == 2 and "--provider" in out["error"]["message"]
+
+
+# ---------- failure paths and argument handling (from the black-box test, 2026-12-08) ----------
+
+AWS_INDEX = {"versions": [{"id": "v6.75.0"}], "warnings": []}
+AWS_MD = AWS_STYLE
+
+
+def _aws_routes(**extra):
+    return {"providers/hashicorp/aws/index.json": (200, AWS_INDEX),
+            "providers/hashicorp/aws/v6.75.0/resources/widget.md": (200, AWS_MD), **extra}
+
+
+def test_corrupt_cache_entries_are_refetched_not_fatal(tmp_path, monkeypatch, capsys):
+    _serve(monkeypatch, _aws_routes())
+    for bad in ("{not json", "[]", '{"no_body": 1}'):
+        (tmp_path / (tr._cache_key("providers/hashicorp/aws/index.json") + ".json")).write_text(bad)
+        rc, out = run_live(tmp_path, capsys, "inspect-resource", "aws_widget")
+        assert rc == 0 and out["ok"], bad
+
+
+def test_unwritable_cache_still_answers_with_a_warning(tmp_path, monkeypatch, capsys):
+    _serve(monkeypatch, _aws_routes())
+    blocker = tmp_path / "is_a_file"
+    blocker.write_text("x")
+    rc, out = run_live(blocker, capsys, "inspect-resource", "aws_widget")
+    assert rc == 0 and any("could not write the cache" in w for w in out["warnings"])
+
+
+def test_global_flags_work_after_the_subcommand(cache, capsys):
+    rc = tr.main(["--cache-dir", str(cache), "versions", "terraform-aws-modules/vpc/aws",
+                  "--format", "json", "--offline"])
+    out = json.loads(capsys.readouterr().out)
+    assert rc == 0 and out["data"]["latest"] == "v6.9.0"
+
+
+def test_argument_errors_answer_in_json_when_asked(capsys, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["tofu_registry.py", "--format", "json", "search", "x",
+                                      "--type", "bogus"])
+    with pytest.raises(SystemExit) as e:
+        tr.main()
+    out = json.loads(capsys.readouterr().out)
+    assert e.value.code == tr.EXIT_USAGE and out["ok"] is False and "bogus" in out["error"]["message"]
+
+
+@pytest.mark.parametrize("argv", [
+    ["--offline", "--refresh", "versions", "a/b"],
+    ["search", ""],
+    ["search", "vpc", "--limit", "0"],
+    ["search", "vpc", "--limit", "11"],
+    ["versions", "a/b", "--limit", "-1"],
+    ["inspect-module", "a/b/c", "--fields", "bogus"],
+    ["inspect-module", "a/b/c", "--filter", "type~string"],
+    ["inspect-resource", "aws_vpc", "--provider", "terraform-aws-modules/vpc/aws"],
+])
+def test_usage_errors_are_exit_2(tmp_path, capsys, argv):
+    rc = tr.main(["--cache-dir", str(tmp_path), "--format", "json", *argv])
+    assert rc == tr.EXIT_USAGE, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("hours", ["nan", "inf", "-1"])
+def test_max_age_must_be_finite_and_not_negative(hours):
+    with pytest.raises(SystemExit):
+        tr.build_parser().parse_args(["--max-age-hours", hours, "versions", "a/b"])
+
+
+def test_block_accepts_leaf_name_and_rejects_unknown(tmp_path, monkeypatch, capsys):
+    md = SCHEMA_STYLE.replace("`metadata`", "`spec.template.metadata`", 1).replace(
+        "Nested Schema for `metadata`", "Nested Schema for `spec.template.metadata`")
+    _serve(monkeypatch, {"providers/hashicorp/kubernetes/index.json": (200, {"versions": [{"id": "v3.6.0"}]}),
+                         "providers/hashicorp/kubernetes/v3.6.0/resources/namespace.md": (200, md)})
+    rc, out = run_live(tmp_path, capsys, "inspect-resource", "kubernetes_namespace", "--block", "metadata")
+    assert rc == 0 and [a["name"] for a in out["data"]["arguments"]] == ["labels"]
+    rc, out = run_live(tmp_path, capsys, "inspect-resource", "kubernetes_namespace", "--block", "nope")
+    assert rc == 1 and "spec.template.metadata" in out["error"]["message"]
+
+
+def test_vault_mirror_notice_dropped_other_notices_kept_even_with_version(
+        tmp_path, monkeypatch, capsys):
+    idx = {"versions": [{"id": "v5.0.0"}], "warnings": [
+        "You are using opentofu/vault, which is a mirror of hashicorp/vault. Using both...",
+        "This provider is deprecated."]}
+    _serve(monkeypatch, {"providers/hashicorp/vault/index.json": (200, idx),
+                         "providers/hashicorp/vault/v5.0.0/resources/mount.md": (200, AWS_MD)})
+    for extra in ([], ["--version", "5.0.0"]):
+        rc, out = run_live(tmp_path, capsys, "inspect-resource", "vault_mount",
+                           "--provider", "hashicorp/vault", *extra)
+        notices = [w for w in out["warnings"] if w.startswith("registry notice")]
+        assert rc == 0 and notices == ["registry notice: This provider is deprecated."], extra
+
+
+def test_google_beta_resource_names(tmp_path):
+    assert tr.resource_doc_name("google_container_cluster", "hashicorp/google-beta") == "container_cluster"
+
+
+@pytest.mark.parametrize("given,expect", [("latest", None), ("", None), (None, None),
+                                          ("V6.9.0", "v6.9.0"), ("6.9.0", "v6.9.0")])
+def test_norm_version(given, expect):
+    assert tr.norm_version(given) == expect
+
+
+def test_provider_address_is_case_insensitive(tmp_path, monkeypatch, capsys):
+    _serve(monkeypatch, _aws_routes())
+    rc, out = run_live(tmp_path, capsys, "inspect-resource", "aws_widget", "--provider", "HashiCorp/AWS")
+    assert rc == 0 and out["data"]["provider"] == "hashicorp/aws"
+
+
+def test_modules_prefix_in_submodule_is_accepted(cache, capsys):
+    rc = tr.main(["--cache-dir", str(cache), "--offline", "--format", "json", "inspect-module",
+                  "terraform-aws-modules/vpc/aws/6.9.0//modules/flow-log"])
+    out = json.loads(capsys.readouterr().out)
+    assert rc == 0 and out["data"]["submodule"] == "flow-log"
+
+
+def test_fields_versions_with_an_explicit_version(cache, capsys):
+    rc = tr.main(["--cache-dir", str(cache), "--offline", "--format", "json", "inspect-module",
+                  "terraform-aws-modules/vpc/aws/6.9.0", "--fields", "versions"])
+    out = json.loads(capsys.readouterr().out)
+    assert rc == 0 and out["data"]["versions"] == ["v6.9.0", "v6.8.0"]
+
+
+def test_prerelease_only_is_said_out_loud(tmp_path, monkeypatch, capsys):
+    _serve(monkeypatch, {"modules/a/b/c/index.json": (200, {"versions": [{"id": "v0.1.0-rc1"}]}),
+                         "modules/a/b/c/v0.1.0-rc1/index.json": (200, MODULE_VERSION)})
+    rc, out = run_live(tmp_path, capsys, "inspect-module", "a/b/c")
+    assert rc == 0 and any("no stable release" in w for w in out["warnings"])
+
+
+def test_unparsed_lines_raise_a_warning(tmp_path, monkeypatch, capsys):
+    _serve(monkeypatch, _aws_routes(**{
+        "providers/hashicorp/aws/v6.75.0/resources/widget.md": (200, SECTIONS_STYLE)}))
+    rc, out = run_live(tmp_path, capsys, "inspect-resource", "aws_widget")
+    assert rc == 0 and out["data"]["unparsed"] and any("may be incomplete" in w for w in out["warnings"])
+
+
+def test_https_proxy_is_honoured_and_tls_still_targets_the_api(monkeypatch):
+    monkeypatch.setenv("https_proxy", "http://user:pw@proxy.invalid:3128")
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    conn = tr._connection()
+    assert (conn.host, conn.port) == ("proxy.invalid", 3128)
+    assert conn._tunnel_host == tr.API_HOST and conn._tunnel_port == 443
+    assert conn._tunnel_headers["Proxy-Authorization"].startswith("Basic ")
+
+
+def test_no_proxy_bypasses(monkeypatch):
+    monkeypatch.setenv("https_proxy", "http://proxy.invalid:3128")
+    monkeypatch.setenv("no_proxy", "opentofu.org")
+    assert tr._connection().host == tr.API_HOST
+
+
+def test_search_dedupes_and_strips_descriptions():
+    r = [{"id": "x", "type": "module", "description": "\nA"}, {"id": "x", "type": "module"}]
+    out = tr.search_view(r, None, 10)
+    assert len(out) == 1 and out[0]["description"] == "A"
+
+
+@pytest.mark.parametrize("resource,provider", [
+    ("vault_mount", "hashicorp/vault"), ("time_sleep", "hashicorp/time"),
+    ("http", "hashicorp/http"), ("aws_vpc", "hashicorp/aws")])
+def test_provider_inference(tmp_path, capsys, resource, provider):
+    rc = tr.main(["--cache-dir", str(tmp_path), "--offline", "--format", "json",
+                  "inspect-resource", resource])
+    capsys.readouterr()
+    assert rc == tr.EXIT_NOT_CACHED  # inferred, then reached the (empty) cache
+    assert (tr.EXACT_PROVIDER.get(resource) or next(
+        p for pre, p in tr.PREFIX_PROVIDER.items() if resource.startswith(pre))) == provider
+
+
+def test_third_party_prefix_is_not_guessed(tmp_path, capsys):
+    rc = tr.main(["--cache-dir", str(tmp_path), "--format", "json",
+                  "inspect-resource", "cloudflare_dns_record"])
+    out = json.loads(capsys.readouterr().out)
+    assert rc == tr.EXIT_USAGE and "search cloudflare --type provider" in out["error"]["message"]
