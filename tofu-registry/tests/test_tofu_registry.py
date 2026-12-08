@@ -222,8 +222,40 @@ def test_check_names_refuses_what_would_change_the_url(bad):
     assert e.value.code == tr.EXIT_USAGE
 
 
+def test_check_names_refuses_trailing_newline():
+    # A '$' anchor matches before a final newline; the check must not.
+    with pytest.raises(tr.RegistryError):
+        tr.check_names("aws_vpc\n")
+
+
+def test_cache_keys_do_not_collide_when_the_slug_does():
+    pairs = [("modules/a/b_c/d/index.json", "modules/a/b/c_d/index.json"),
+             ("modules/a/b/c_v1.0.0/index.json", "modules/a/b/c/v1.0.0/index.json"),
+             ("search?q=a/b", "search?q=a_b")]
+    for x, y in pairs:
+        assert tr._cache_key(x) != tr._cache_key(y)
+    assert "/" not in tr._cache_key("providers/a/../../x") and tr._cache_key("..") != ".."
+
+
+def test_build_metadata_cannot_smuggle_a_path():
+    assert tr._semver_key("v9.9.9+/../../x") is None
+    assert tr.latest_version([{"id": "v9.9.9+/../../x"}, {"id": "v1.0.0"}]) == "v1.0.0"
+    assert tr._semver_key("v1.2.3+build.7") is not None
+
+
+def test_resolved_version_from_registry_is_validated(tmp_path):
+    # A legal build-metadata version resolves and reaches the fetch (here a cache miss).
+    # The check_names call on the resolved version is defence in depth: no value _SEMVER
+    # accepts today fails it, so this pins only that the call does not reject real ones.
+    _seed(tmp_path, "providers/hashicorp/aws/index.json", {"versions": [{"id": "v1.0.0+x"}]},
+          tr._now())
+    rc, out = run(tmp_path, "inspect-resource", "aws_vpc")
+    assert rc == 1 and "offline" in out["error"]["message"]  # passed the check, then cache miss
+
+
 def test_check_names_accepts_real_names():
-    tr.check_names("terraform-aws-modules", "vpc", "aws", "v6.9.0", "storage_account", "flow-log")
+    tr.check_names("terraform-aws-modules", "vpc", "aws", "v6.9.0", "storage_account", "flow-log",
+                   "v1.2.3+build.7")
 
 
 def test_attributes_carry_no_required_flag():

@@ -24,6 +24,7 @@ Exit codes: 0 ok | 1 not-found | 2 usage | 3 network/registry error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import re
@@ -53,14 +54,14 @@ SEARCH_TYPES = {
 }
 
 
-_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
 
 
 def check_names(*names: str) -> None:
     """Every segment that goes into a URL path. A space or a slash here would change the
     request rather than fail it, so it is refused before anything is fetched."""
     for n in names:
-        if not _NAME.match(n or ""):
+        if not _NAME.fullmatch(n or ""):
             raise RegistryError(f"not a valid registry name: {n!r}", EXIT_USAGE)
 
 
@@ -86,7 +87,13 @@ def _age_hours(retrieved_at: str | None) -> float | None:
 
 
 def _cache_key(path: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._=&-]", "-", path.strip("/").replace("/", "_").replace("?", "__"))
+    """Readable slug plus a hash of the exact path. The slug alone is lossy ('/' and '_'
+    both become '_'), so modules/a/b_c/d and modules/a/b/c_d would share a file; the hash
+    keeps every distinct request in its own entry. The slug is only for a human reading
+    the cache directory, and it can never contain a path separator."""
+    slug = re.sub(r"[^A-Za-z0-9._=&-]", "-",
+                  path.strip("/").replace("/", "_").replace("?", "__"))[:120]
+    return f"{slug}.{hashlib.sha256(path.encode('utf-8')).hexdigest()[:16]}"
 
 
 class Fetcher:
@@ -161,11 +168,11 @@ class Fetcher:
 
 # ---------- translation: pure functions over the API's payloads ----------
 
-_SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$")
+_SEMVER = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?")
 
 
 def _semver_key(v: str):
-    m = _SEMVER.match(v)
+    m = _SEMVER.fullmatch(v or "")
     if not m:
         return None
     major, minor, patch, pre = m.groups()
@@ -535,6 +542,7 @@ def cmd_inspect_module(args) -> int:
             version = latest_version(all_versions)
             if not version:
                 raise RegistryError(f"no versions listed for {base}", EXIT_NOT_FOUND)
+            check_names(version)  # came from the registry's response, not the caller
             warnings += _cache_warnings(iprov) + _index_warnings(idx, base[len("modules/"):])
             warnings.append(f"no version given: resolved latest stable = {version}")
         body, prov = f.get(f"{base}/{version}/index.json", moving=False)
@@ -587,6 +595,7 @@ def cmd_inspect_resource(args) -> int:
             version = latest_version(idx.get("versions") or [])
             if not version:
                 raise RegistryError(f"no versions listed for {provider}", EXIT_NOT_FOUND)
+            check_names(version)  # came from the registry's response, not the caller
             warnings += _cache_warnings(iprov) + _index_warnings(idx, provider)
         name = resource_doc_name(args.resource, provider)
         try:
