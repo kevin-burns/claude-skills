@@ -11,8 +11,13 @@ from generate_image import DEFAULT_MODEL, MODEL_ENV, MODELS, resolve_model
 
 
 def test_default_is_the_everyday_model_not_pro():
-    assert DEFAULT_MODEL == "flash"
-    assert resolve_model(None, env={}) == ("flash", "gemini-nano-banana-2.1")
+    # Nano Banana 3 became the default 2026-12-09: same per-image price as 2.1.
+    assert DEFAULT_MODEL == "nb3"
+    assert resolve_model(None, env={}) == ("nb3", "gemini-nano-banana-3")
+
+
+def test_flash_still_selects_nano_banana_2_1():
+    assert resolve_model("flash", env={}) == ("flash", "gemini-nano-banana-2.1")
 
 
 def test_pro_alias():

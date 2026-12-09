@@ -8,7 +8,8 @@
 # ///
 """
 Generate images using Google's Nano Banana models (Gemini image API).
-Default model is Nano Banana 2.1 ("flash"); pass --model pro for Nano Banana Pro.
+Default model is Nano Banana 3 ("nb3"); --model flash selects Nano Banana 2.1 and
+--model pro selects Nano Banana Pro.
 
 Supports simple prompts, JSON configuration, style presets, and photorealistic enhancement.
 
@@ -30,12 +31,12 @@ from pathlib import Path
 # Aliases for the Nano Banana family. Prices are Google's paid-tier per-image
 # equivalents from https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-05).
 MODELS = {
-    "flash": "gemini-nano-banana-2.1",     # everyday default: $0.0336 (1K), $0.0504 (2K), $0.113 (4K)
+    "flash": "gemini-nano-banana-2.1",     # default until 2026-12-09: $0.0336 (1K), $0.0504 (2K), $0.113 (4K)
     "pro": "gemini-3-pro-image",           # studio quality, reasoning: $0.134 (1K/2K), $0.24 (4K)
     "lite": "gemini-3.1-flash-lite-image",  # fastest and cheapest; weak at multi-reference edits
-    "nb3": "gemini-nano-banana-3",         # launched 2026-12-08; same per-image price as flash
+    "nb3": "gemini-nano-banana-3",         # default since 2026-12-09; same per-image price as flash
 }
-DEFAULT_MODEL = "flash"
+DEFAULT_MODEL = "nb3"
 # Resolutions a model refuses. Lite answers 2K and 4K with 400 INVALID_ARGUMENT
 # ("Image size 2K is not supported for this model"), measured 2026-12-05.
 ONLY_1K = {MODELS["lite"]}
@@ -45,7 +46,7 @@ MODEL_ENV = "NANO_BANANA_MODEL"
 def resolve_model(choice=None, env=None):
     """Return (alias_or_none, model_id).
 
-    Precedence: --model, then the NANO_BANANA_MODEL environment variable, then flash.
+    Precedence: --model, then the NANO_BANANA_MODEL environment variable, then nb3.
     An alias maps to its ID; a full ID starting with "gemini-" passes through so a new
     model needs no code change. Anything else raises ValueError.
     """
@@ -410,8 +411,8 @@ def main():
     parser.add_argument(
         "--model", "-m",
         help=(
-            "flash (default, Nano Banana 2.1), pro (Nano Banana Pro), lite (Nano Banana 2 Lite), "
-            "nb3 (Nano Banana 3), "
+            "nb3 (default, Nano Banana 3), flash (Nano Banana 2.1), pro (Nano Banana Pro), "
+            "lite (Nano Banana 2 Lite), "
             f"or a full gemini-* model ID. Default comes from {MODEL_ENV} if set"
         ),
     )
@@ -503,6 +504,10 @@ def main():
     ratio_error = check_aspect_ratio(aspect_ratio, model_id)
     if ratio_error:
         parser.error(ratio_error)
+    if aspect_ratio is None and not args.input_image:
+        # Measured 2026-12-09: with no ratio, nb3 returned a portrait 864x1152 image for a
+        # prompt that 2.1 rendered at 16:9. Say so rather than let the shape surprise anyone.
+        print("Note: no --aspect-ratio given; the model chooses the shape. Pass one (e.g. 16:9).")
 
     # Build enhanced prompt (CLI --prompt always wins over config prompt)
     base_prompt = args.prompt

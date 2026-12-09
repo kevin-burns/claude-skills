@@ -1,13 +1,13 @@
 ---
 name: nano-banana-pro-json
 description: >-
-  Generate and edit raster images with Google's Nano Banana models (Nano Banana 2.1 by default, Nano Banana Pro on request): create an image, or change an existing one ("change the background", "replace X with Y"). Covers logos and brand marks, product and marketing shots, hero images, ad creative, packaging mockups and illustrated infographics, with style presets, aspect ratios and WebP output. The default skill for generating or editing an image.
+  Generate and edit raster images with Google's Nano Banana models (Nano Banana 3 by default, Nano Banana Pro on request): create an image, or change an existing one ("change the background", "replace X with Y"). Covers logos and brand marks, product and marketing shots, hero images, ad creative, packaging mockups and illustrated infographics, with style presets, aspect ratios and WebP output. The default skill for generating or editing an image.
 license: MIT
 ---
 
 # Nano Banana Pro JSON - Advanced Image Generation
 
-Generate and edit images using Google's Nano Banana models (Gemini image API) with structured JSON control, style presets, and photorealistic enhancement. Everyday work runs on Nano Banana 2.1; switch to Nano Banana Pro with `--model pro` when the job needs it.
+Generate and edit images using Google's Nano Banana models (Gemini image API) with structured JSON control, style presets, and photorealistic enhancement. Everyday work runs on Nano Banana 3; switch to Nano Banana Pro with `--model pro` when the job needs it.
 
 ## Usage
 
@@ -30,14 +30,14 @@ UV="$(command -v uv || ls "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homeb
 
 ## Choosing the model
 
-`--model` (`-m`) picks the model. **Use `pro` for infographics, diagrams and photorealistic images, and whenever the user asks for Pro. Use `flash` for everything else.** Pro costs about four times as much per 1K image.
+`--model` (`-m`) picks the model. **Use `pro` for infographics, diagrams and photorealistic images, and whenever the user asks for Pro. Use the default, `nb3`, for everything else.** Always pass `--aspect-ratio`: with none, `nb3` picks its own shape (it returned a portrait image for a prompt that `flash` rendered at 16:9). Pro costs about four times as much per 1K image.
 
 | `--model` | Model ID | Use for | Price per image (paid tier) |
 |---|---|---|---|
-| `flash` (default) | `gemini-nano-banana-2.1` | Everyday generation and editing: concepts, illustrations, quick edits, drafts of an infographic before the Pro final | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K |
+| `nb3` (default) | `gemini-nano-banana-3` | Everyday generation and editing: concepts, illustrations, quick edits, blog heroes, drafts of an infographic before the Pro final | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K |
+| `flash` | `gemini-nano-banana-2.1` | The default until 2026-12-09. Use it when the user asks for 2.1, or to compare | Same as `nb3` |
 | `pro` | `gemini-3-pro-image` | Infographics and diagrams; photorealistic images; the user says "Pro" or "best quality"; final brand or logo assets; complex multi-step edits; many reference images | $0.134 at 1K or 2K, $0.24 at 4K |
 | `lite` | `gemini-3.1-flash-lite-image` | Cheap, fast drafts and bulk variations. **1K only**; weak at multi-reference and multi-turn editing | $30 per 1M output image tokens (Google gives no per-image figure) |
-| `nb3` | `gemini-nano-banana-3` | Nano Banana 3, launched 2026-12-08. Use it when the user asks for it by name. It is not yet compared with the others (see below) | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K (the same as `flash`) |
 
 Nano Banana 3 also offers transparent backgrounds, layer separation, hex-code recolouring and SVG output, and up to 8K. This script does not request any of those yet. It sends a prompt and gets one raster image back, at 1K, 2K or 4K. Do not tell the user that the script gives a transparent PNG or an SVG.
 
@@ -46,7 +46,9 @@ What a side-by-side test showed (one infographic and one photo per model, 1K, 20
 - All three rendered every requested infographic label correctly. Pro gave the strongest layout but **added labels nobody asked for** ("Current state", "Desired state"). Read every word of a Pro infographic before using it.
 - For the photo, Pro looked the most natural and Flash was close. Lite got the scene's geometry wrong: the cafe interior sat on the street side of the window, and a customer appeared both as a reflection and behind the glass. It also printed a **real newspaper's masthead** with gibberish body text, which breaks the no-brand-impersonation rule above. Do not use `lite` for final images that might contain signs, packaging or print.
 
-Prices are from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing), checked 2026-12-05; check there before quoting a cost. A full model ID beginning `gemini-` also works, so a new model needs no code change. Set `NANO_BANANA_MODEL=pro` to change the default for a session; `--model` still wins. The script prints the model it used: report it with the result.
+A second test on 2026-12-09 compared `nb3` with `flash` (one infographic and one photo each, 1K). Both rendered every infographic label correctly; `flash` added a small icon nobody asked for. Both photos were realistic with the scene the right way round and no real masthead; `nb3` had the more convincing window reflections. Two images per model is a thin sample: `nb3` was at least as good, not clearly better. It became the default because it costs the same.
+
+Prices are from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing), checked 2026-12-05 (Nano Banana 3 on 2026-12-09); check there before quoting a cost. A full model ID beginning `gemini-` also works, so a new model needs no code change. Set `NANO_BANANA_MODEL=pro` to change the default for a session; `--model` still wins. The script prints the model it used: report it with the result.
 
 ## Simple Mode
 
