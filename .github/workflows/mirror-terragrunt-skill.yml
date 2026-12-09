@@ -25,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  issues: write   # only for the failure step at the end
 
 concurrency:
   group: mirror-terragrunt-skill
@@ -163,3 +164,34 @@ jobs:
           # branch beside the repo's `main` default on the first run.
           git push origin HEAD:refs/heads/main
           echo "pushed to ${TARGET_REPO}"
+
+      # A failed mirror is invisible from the PR that caused it: the PR is
+      # already merged and green, and this run's red X sits on a push nobody is
+      # watching. The terragrunt mirror sat stale through two merges that way
+      # (claude-skills-xfw.24). So a failure leaves a durable record: one open
+      # issue per workflow, commented on rather than duplicated on repeat
+      # failures. The PR-side checks in ci.yml catch what they can earlier; this
+      # catches the rest.
+      - name: Open an issue when the mirror fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WORKFLOW: ${{ github.workflow }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          title="Mirror failed: ${WORKFLOW}"
+          body="The ${WORKFLOW} workflow failed on ${SHA:0:7}, so the standalone repo was not updated.
+
+          Run: ${RUN_URL}
+
+          Close this issue once a later run succeeds."
+          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "\"${title}\" in:title" --json number,title \
+            | jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

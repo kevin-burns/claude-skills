@@ -165,6 +165,18 @@ jobs:
           python3 -m pip install --quiet pytest
           python3 -m pytest .github/scripts/tests -q
 
+      # terragrunt-skill's own gate, including scan_pre10.py. Until 2026-12-09 the
+      # scan ran only inside mirror-terragrunt-skill.yml, which fires on push to
+      # main -- downstream of the merge button. #42 and #43 were green here and
+      # broke the mirror anyway (claude-skills-xfw.24). Running it on the PR moves
+      # that failure to where it can still be fixed. CI=true makes shellcheck
+      # required; uv is absent in this job, so the script falls back to the
+      # pytest installed in the step above.
+      - name: terragrunt-skill checks (pre-1.0 guard)
+        env:
+          CI: 'true'
+        run: bash terragrunt-skill/scripts/run_ci_checks.sh
+
   skill-tests:
     name: skill tests (python ${{ matrix.python }})
     runs-on: ubuntu-latest
