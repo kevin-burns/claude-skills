@@ -33,6 +33,7 @@ MODELS = {
     "flash": "gemini-nano-banana-2.1",     # everyday default: $0.0336 (1K), $0.0504 (2K), $0.113 (4K)
     "pro": "gemini-3-pro-image",           # studio quality, reasoning: $0.134 (1K/2K), $0.24 (4K)
     "lite": "gemini-3.1-flash-lite-image",  # fastest and cheapest; weak at multi-reference edits
+    "nb3": "gemini-nano-banana-3",         # launched 2026-12-08; same per-image price as flash
 }
 DEFAULT_MODEL = "flash"
 # Resolutions a model refuses. Lite answers 2K and 4K with 400 INVALID_ARGUMENT
@@ -410,6 +411,7 @@ def main():
         "--model", "-m",
         help=(
             "flash (default, Nano Banana 2.1), pro (Nano Banana Pro), lite (Nano Banana 2 Lite), "
+            "nb3 (Nano Banana 3), "
             f"or a full gemini-* model ID. Default comes from {MODEL_ENV} if set"
         ),
     )

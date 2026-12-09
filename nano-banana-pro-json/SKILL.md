@@ -37,6 +37,9 @@ UV="$(command -v uv || ls "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homeb
 | `flash` (default) | `gemini-nano-banana-2.1` | Everyday generation and editing: concepts, illustrations, quick edits, drafts of an infographic before the Pro final | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K |
 | `pro` | `gemini-3-pro-image` | Infographics and diagrams; photorealistic images; the user says "Pro" or "best quality"; final brand or logo assets; complex multi-step edits; many reference images | $0.134 at 1K or 2K, $0.24 at 4K |
 | `lite` | `gemini-3.1-flash-lite-image` | Cheap, fast drafts and bulk variations. **1K only**; weak at multi-reference and multi-turn editing | $30 per 1M output image tokens (Google gives no per-image figure) |
+| `nb3` | `gemini-nano-banana-3` | Nano Banana 3, launched 2026-12-08. Use it when the user asks for it by name. It is not yet compared with the others (see below) | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K (the same as `flash`) |
+
+Nano Banana 3 also offers transparent backgrounds, layer separation, hex-code recolouring and SVG output, and up to 8K. This script does not request any of those yet. It sends a prompt and gets one raster image back, at 1K, 2K or 4K. Do not tell the user that the script gives a transparent PNG or an SVG.
 
 What a side-by-side test showed (one infographic and one photo per model, 1K, 2026-12-05):
 

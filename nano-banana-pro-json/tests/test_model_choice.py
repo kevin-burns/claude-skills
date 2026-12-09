@@ -19,6 +19,11 @@ def test_pro_alias():
     assert resolve_model("pro", env={}) == ("pro", "gemini-3-pro-image")
 
 
+def test_nb3_alias():
+    # ID as listed by the Gemini API models endpoint, 2026-12-09.
+    assert resolve_model("nb3", env={}) == ("nb3", "gemini-nano-banana-3")
+
+
 def test_alias_is_case_insensitive():
     assert resolve_model("PRO", env={})[1] == MODELS["pro"]
 

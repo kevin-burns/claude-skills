@@ -37,8 +37,9 @@ uv run ~/.claude/skills/nano-banana-pro-json/scripts/generate_image.py \
 | `flash` (default) | `gemini-nano-banana-2.1` | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K |
 | `pro` | `gemini-3-pro-image` | $0.134 at 1K or 2K, $0.24 at 4K |
 | `lite` | `gemini-3.1-flash-lite-image` | $30 per 1M output image tokens; 1K only |
+| `nb3` | `gemini-nano-banana-3` | $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K (8K exists at $0.3402; the script does not request it) |
 
-Prices from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing), checked 2026-12-05. Until 2026-12-05 the script always used Pro; use `--model pro` or `NANO_BANANA_MODEL=pro` to keep that behaviour.
+Prices from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing), checked 2026-12-05; Nano Banana 3 prices checked 2026-12-09. Until 2026-12-05 the script always used Pro; use `--model pro` or `NANO_BANANA_MODEL=pro` to keep that behaviour.
 
 ## CLI Reference
 
@@ -47,7 +48,7 @@ Prices from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/
 | `--prompt` | `-p` | Image description (required) |
 | `--filename` | `-f` | Output filename (required) |
 | `--input-image` | `-i` | Source image for editing mode |
-| `--model` | `-m` | `flash` (default, Nano Banana 2.1), `pro` (Nano Banana Pro), `lite` (Nano Banana 2 Lite, 1K only), or a full `gemini-*` ID. `NANO_BANANA_MODEL` sets the default |
+| `--model` | `-m` | `flash` (default, Nano Banana 2.1), `pro` (Nano Banana Pro), `lite` (Nano Banana 2 Lite, 1K only), `nb3` (Nano Banana 3), or a full `gemini-*` ID. `NANO_BANANA_MODEL` sets the default |
 | `--resolution` | `-r` | `1K` (default), `2K`, or `4K` |
 | `--api-key` | `-k` | Gemini API key |
 | `--json-config` | `-j` | JSON file path or inline `{...}` string |
