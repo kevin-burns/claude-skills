@@ -44,6 +44,135 @@ that 15% of its sessions had ended with the client gone, each able to hold a slo
 - It does not take a connection string as an argument, because `ps` would show it. It reads
   the string from an environment variable, a dotenv-style file or libpq's `PG*` variables.
 
+## How to use this skill
+
+### Ask Claude
+
+Describe the problem in plain words. Claude can load the skill when the request is about
+connections, pools or `max_connections`. Examples:
+
+- "We get 'too many clients already' during deploys. Is the pool too large?"
+- "Size the pool for 3,000 requests per second at 212 ms."
+- "Measure the connection load on our staging database for one minute."
+
+Tell Claude which access you have. The skill selects the method from that access.
+
+### Select the method
+
+Use the first row that matches your access.
+
+| Your access | Method | Command |
+|---|---|---|
+| Configuration files only | Add the pool slots | `fanout` |
+| Pool metrics, pooler statistics or application logs | Calculate the missing value | `little` |
+| A read-only login to PostgreSQL 14 or later | Measure the database | `measure` |
+
+If you have two kinds of access, use both methods. Compare the results. A large difference
+shows that one source is wrong.
+
+### Prepare the command
+
+Do these steps at the start of each shell session.
+
+1. Install `uv` if the shell cannot find it.
+2. Copy this block into the shell:
+
+   ```bash
+   UV="$(command -v uv || ls "$HOME/.local/bin/uv" /opt/homebrew/bin/uv 2>/dev/null | head -1)"
+   PGCAP_DIR="${PGCAP_DIR:-$HOME/.claude/skills/pg-capacity}"
+   pgcap() { "$UV" run "$PGCAP_DIR/pg_capacity.py" "$@"; }
+   ```
+
+3. If the skill is in a different directory, set `PGCAP_DIR` to that directory.
+
+### Check the pool slots (no database access)
+
+1. Find `max_connections` in the server configuration.
+2. Find the maximum pool size of each client.
+3. Count the processes that use each pool.
+4. Run `fanout`. Give one `--pool` option for each client:
+
+   ```bash
+   pgcap fanout --max-connections 100 --pool web=10x12 --pool batch=20x1
+   ```
+
+5. Read the `worst-case demand` line. If it is larger than `usable slots`, a burst can fail.
+6. Optional: add the keepalive settings to see how long a lost client keeps its slot:
+
+   ```bash
+   pgcap fanout --max-connections 100 --pool web=10x12 --keepalive 0,0,0
+   ```
+
+   A value of 0 means the operating-system default. The tool labels that value `assumed`.
+
+### Calculate from metrics
+
+Use this method with pool statistics, PgBouncer `SHOW STATS`, cloud metrics or logs.
+
+1. Get two of these three values from the same time period:
+   - L: the mean number of connections in use.
+   - Rate: the transactions or requests per second.
+   - Latency: the mean time that each one holds a connection, in milliseconds.
+2. Run `little` with the two values. The tool calculates the third value:
+
+   ```bash
+   pgcap little --rate 3000 --latency-ms 212
+   ```
+
+3. If you have all three values, give all three. The tool shows the ratio between them.
+   A ratio near 1 shows that the values agree.
+
+### Measure a live database
+
+CAUTION: Use a read-only login. The tool sets the session to read-only, but a read-only role
+is the safer control.
+
+1. Put the connection string in an environment variable or in a dotenv file.
+   Do not type the connection string on the command line.
+2. Run `measure`. Use 60 seconds or more between the two reads:
+
+   ```bash
+   pgcap measure --dsn-env DATABASE_URL --interval 60
+   ```
+
+3. If the connection string is in a file, give the file and the variable name:
+
+   ```bash
+   pgcap measure --env-file ~/.myapp/config.env --dsn-env DATABASE_URL --interval 60
+   ```
+
+4. To read the counters only, add `--poll 0`. The tool then does not count open connections.
+5. Run the measurement again at a busy time. A quiet period gives low values.
+
+### Read the result
+
+Each line has a label. The label tells you how much to trust the value.
+
+| Label | Meaning |
+|---|---|
+| `config` | Read from a setting or from your input. |
+| `observed` | Counted by PostgreSQL. |
+| `derived` | Calculated from observed values. The note tells you how. |
+| `assumed` | A default value that nobody measured. |
+
+The lines at the end are findings:
+
+- `HIGH`: A burst can use all the slots. Correct this first.
+- `WARN`: A risk that is not urgent. Examples are a long keepalive and few spare slots.
+- `INFO`: A fact to know. No action is necessary.
+
+### Change the settings
+
+The tool does not change a setting. The database operator makes each change.
+Use this sequence:
+
+1. Decrease the time that each request holds a connection.
+2. Set each pool size from its measured load.
+3. Make sure that all the pools together fit in `max_connections`.
+4. Decrease the keepalive settings, so that the server frees a lost client's slot sooner.
+5. Set `idle_in_transaction_session_timeout`.
+6. Add PgBouncer only if the clients need many more connections than the server can run.
+
 ## Install
 
 **As part of the collection**, with all the skills in one plugin:

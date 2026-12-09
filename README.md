@@ -177,7 +177,8 @@ Making a picture, and making it the right size and format for where it goes.
 
 ### Cloud and infrastructure
 
-Reference-grade answers about tools whose docs are large and change often.
+Reference-grade answers about tools whose docs are large and change often, and a capacity
+check for Postgres connections.
 
 | Skill | What it does | Wraps |
 |---|---|---|
@@ -185,7 +186,7 @@ Reference-grade answers about tools whose docs are large and change often.
 | [terraform-registry](./terraform-registry) | Provider-agnostic CLI to search/inspect the Terraform Registry via its JSON API (no scraping) | [Terraform Registry](https://registry.terraform.io) API |
 | [tofu-registry](./tofu-registry) | Search the OpenTofu Registry and read module inputs/outputs or a resource's documented arguments (best-effort block placement, measured), or its exact schema with `--schema` | [OpenTofu Registry](https://registry.opentofu.org) docs API |
 | [azadvertizer](./azadvertizer) | Offline lookups over Azure Policy / Initiative / RBAC-Role metadata + cross-references, Entra roles, API permissions and resource-type API versions | [AzAdvertizer](https://www.azadvertizer.net) skill data file + index (JSON) |
-| [pg-capacity](./pg-capacity) | Little's Law check of Postgres connections at whatever access you have: pool fan-out from config, pool or pooler stats, or two reads of `pg_stat_database`; every figure labelled observed, derived or assumed | `pg_stat_database`, `pg_stat_activity` (PG 14+) |
+| [pg-capacity](./pg-capacity) | Check whether Postgres has enough connections with Little's Law (L = λ × W), for queries and for the connections themselves. Works from config alone, from pool or pooler metrics, or from a read-only login. Every figure is labelled config, observed, derived or assumed | `pg_stat_database` and `pg_stat_activity` (PostgreSQL 14+), [psycopg](https://www.psycopg.org/) |
 
 ### Engineering workflow
 
