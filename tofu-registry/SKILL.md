@@ -13,20 +13,27 @@ keeps the slice you asked for, and caches the payload so the next call can be of
 
 ## Running the helper
 
-Call it by its **absolute path**. It sits next to this SKILL.md, in the base directory
-announced when the skill loads (usually `~/.claude/skills/tofu-registry`). Define a `tofureg`
-function at the start of each command block; shell state does not carry between tool calls.
-The name avoids the `tofu` CLI.
+Call it by its **absolute path**. It sits next to this SKILL.md. Your agent gives that
+location when the skill loads: Claude Code as a base directory, Codex as a short root name
+(for example `r0`) plus a table mapping it to a directory. If you know the directory, set
+`TOFUREG_DIR` to it; otherwise the block below looks in the usual install directories for
+Claude Code, Codex, OpenCode and GitHub Copilot. Define a `tofureg` function at the start of
+each command block; shell state does not carry between tool calls. The name avoids the
+`tofu` CLI.
 
 ```bash
 UV="$(command -v uv || ls "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv 2>/dev/null | head -1)"
-tofureg() { "$UV" run python "$HOME/.claude/skills/tofu-registry/tofu_registry.py" "$@"; }   # use the announced base dir
+TOFUREG_DIR="${TOFUREG_DIR:-$(ls -d "$HOME/.claude/skills/tofu-registry" "$HOME/.agents/skills/tofu-registry" "$HOME/.copilot/skills/tofu-registry" 2>/dev/null | head -1)}"
+tofureg() { "$UV" run python "$TOFUREG_DIR/tofu_registry.py" "$@"; }
 tofureg search vpc --type module
 ```
 
 It needs Python 3.11 or later. If uv is genuinely not installed, plain `python3` takes the same
-arguments. If a call fails with `command not found` or `No such file`, fix the runner or the
-path. Do not fall back to scraping registry pages.
+arguments. If a call fails with `command not found` or `No such file`, fix the runner or set
+`TOFUREG_DIR` to this SKILL.md's directory. If plain `python3` fails with
+`CERTIFICATE_VERIFY_FAILED`, that Python has no CA certificates (usual for a python.org install
+on macOS): use uv, and do not turn certificate checks off. Do not fall back to scraping
+registry pages.
 
 ## Commands
 

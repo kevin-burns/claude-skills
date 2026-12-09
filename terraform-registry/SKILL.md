@@ -16,10 +16,14 @@ crawl full text or put whole pages into the context.
 ## Running the helper
 
 Call the script by its **absolute path**. Do not use a relative path. The script is in the
-same directory as this SKILL.md: the base directory that the skill announces when it loads.
-This is usually `~/.claude/skills/terraform-registry`, or a plugin path for a plugin install.
-You usually work in a different repository, so a bare `registry_helper.py` does not resolve
-and the script does not run.
+same directory as this SKILL.md. You usually work in a different repository, so a bare
+`registry_helper.py` does not resolve and the script does not run.
+
+Your agent gives the location of this SKILL.md when it loads the skill. Claude Code gives a
+base directory. Codex gives a short root name (for example `r0`) and a table that maps the
+root name to a directory. Join them to get the absolute path. If you know the directory, set
+`TFREG_DIR` to it. If you do not, the line in the block below looks in the usual install
+directories for Claude Code, Codex, OpenCode and GitHub Copilot.
 
 Define a `tfreg` shell function at the **start of each command block**, then call it:
 
@@ -34,17 +38,20 @@ Define a `tfreg` shell function at the **start of each command block**, then cal
 # shells often drop ~/.local/bin or the Homebrew bin, which is the usual cause of
 # `uv: command not found`:
 UV="$(command -v uv || ls "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv 2>/dev/null | head -1)"
-tfreg() { "$UV" run python "$HOME/.claude/skills/terraform-registry/registry_helper.py" "$@"; }   # use the announced base dir
+TFREG_DIR="${TFREG_DIR:-$(ls -d "$HOME/.claude/skills/terraform-registry" "$HOME/.agents/skills/terraform-registry" "$HOME/.copilot/skills/terraform-registry" 2>/dev/null | head -1)}"
+tfreg() { "$UV" run python "$TFREG_DIR/registry_helper.py" "$@"; }
 tfreg search vpc --provider aws --limit 5   # confirms the runner + path resolve
 ```
 
 The script uses the standard library only. If uv is really not installed, use plain python3
 as the runner, with the same arguments:
-`tfreg() { python3 "$HOME/.claude/skills/terraform-registry/registry_helper.py" "$@"; }`.
+`tfreg() { python3 "$TFREG_DIR/registry_helper.py" "$@"; }`.
 
 If a call fails with `command not found`, uv did not resolve. If it fails with
-`No such file or directory`, the path is wrong. Correct the runner or the path: resolve uv
-again as above, or use the announced base directory. Do not scrape the HTML of
+`No such file or directory`, the path is wrong: set `TFREG_DIR` to the directory of this
+SKILL.md. If plain python3 fails with `CERTIFICATE_VERIFY_FAILED`, that Python has no CA
+certificates (this is usual for a python.org install on macOS). Use uv as the runner. Do not
+turn off certificate checks. Do not scrape the HTML of
 registry.terraform.io instead. This client gives the JSON of the registry directly, and
 that is its purpose.
 
