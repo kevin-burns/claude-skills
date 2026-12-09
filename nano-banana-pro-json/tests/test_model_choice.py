@@ -7,7 +7,7 @@ import pytest
 SCRIPTS_DIR = Path(__file__).parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from generate_image import DEFAULT_MODEL, MODEL_ENV, MODELS, resolve_model
+from generate_image import DEFAULT_MODEL, MODEL_ENV, MODELS, resolve_model, resolve_resolution
 
 
 def test_default_is_the_everyday_model_not_pro():
@@ -99,3 +99,29 @@ def test_unknown_ratio_from_json_config_is_rejected_before_any_api_call():
     )
     assert proc.returncode == 2
     assert "Unknown aspect ratio" in proc.stderr
+
+
+# Resolution: 2K by default (blog heroes need >= 2000 px wide; 1K at 16:9 is 1376 px).
+# 1K and 4K only when asked. An edit with no -r still matches the input image's size.
+def test_generation_defaults_to_2k():
+    assert resolve_resolution(None, MODELS["nb3"]) == "2K"
+
+
+def test_explicit_resolution_wins():
+    assert resolve_resolution("1K", MODELS["nb3"]) == "1K"
+    assert resolve_resolution("4K", MODELS["nb3"]) == "4K"
+
+
+def test_lite_without_a_flag_gets_1k_not_an_error():
+    assert resolve_resolution(None, MODELS["lite"]) == "1K"
+
+
+def test_edit_without_a_flag_matches_the_input_size():
+    assert resolve_resolution(None, MODELS["nb3"], input_size=(800, 600)) == "1K"
+    assert resolve_resolution(None, MODELS["nb3"], input_size=(2752, 1536)) == "2K"
+    assert resolve_resolution(None, MODELS["nb3"], input_size=(4000, 2000)) == "4K"
+
+
+def test_edit_with_an_explicit_1k_is_not_auto_detected():
+    # The old code treated "1K" as "not set", so -r 1K on a large input gave 2K or 4K.
+    assert resolve_resolution("1K", MODELS["nb3"], input_size=(4000, 2000)) == "1K"

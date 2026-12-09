@@ -49,7 +49,7 @@ Prices from Google's [Gemini API pricing page](https://ai.google.dev/gemini-api/
 | `--filename` | `-f` | Output filename (required) |
 | `--input-image` | `-i` | Source image for editing mode |
 | `--model` | `-m` | `nb3` (default, Nano Banana 3), `flash` (Nano Banana 2.1), `pro` (Nano Banana Pro), `lite` (Nano Banana 2 Lite, 1K only), or a full `gemini-*` ID. `NANO_BANANA_MODEL` sets the default |
-| `--resolution` | `-r` | `1K` (default), `2K`, or `4K` |
+| `--resolution` | `-r` | `1K`, `2K` (default for a new image), or `4K`. An edit with no `-r` matches the input image's size; `lite` is always 1K |
 | `--api-key` | `-k` | Gemini API key |
 | `--json-config` | `-j` | JSON file path or inline `{...}` string |
 | `--style-preset` | `-s` | Named style preset |

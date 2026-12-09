@@ -223,17 +223,19 @@ uv run ~/.claude/skills/nano-banana-pro-json/scripts/generate_image.py \
 
 ## Resolution
 
-The `flash` and `pro` models support three resolutions (uppercase K required). `lite` supports 1K only: the script refuses 2K or 4K with `lite`, and caps an edit's auto-detected resolution at 1K.
+The `nb3`, `flash` and `pro` models support three resolutions (uppercase K required). `lite` supports 1K only: the script refuses 2K or 4K with `lite`, and caps an edit's auto-detected resolution at 1K.
 
-- **1K** (default) - ~1024px resolution
-- **2K** - ~2048px resolution
-- **4K** - ~4096px resolution
+- **1K** - ~1024px resolution (1376x768 at 16:9). Only on request
+- **2K** (default) - ~2048px resolution (2752x1536 at 16:9). Blog heroes need this: Ghost serves up to 2000px wide
+- **4K** - ~4096px resolution. Only on request; Ghost discards anything above 2000px wide
+
+With no `--resolution`, a new image is 2K, an edit matches the input image's size, and `lite` is 1K.
 
 Map user requests:
-- No mention of resolution -> `1K`
-- "low resolution", "1080", "1080p", "1K" -> `1K`
+- No mention of resolution -> leave `--resolution` out (2K)
+- "low resolution", "draft", "thumbnail", "1080", "1080p", "1K" -> `1K`
 - "2K", "2048", "normal", "medium resolution" -> `2K`
-- "high resolution", "high-res", "hi-res", "4K", "ultra" -> `4K`
+- "high resolution", "high-res", "hi-res", "4K", "ultra", "print" -> `4K`
 
 ## API Key
 

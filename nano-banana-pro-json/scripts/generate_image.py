@@ -41,6 +41,29 @@ DEFAULT_MODEL = "nb3"
 # ("Image size 2K is not supported for this model"), measured 2026-12-05.
 ONLY_1K = {MODELS["lite"]}
 MODEL_ENV = "NANO_BANANA_MODEL"
+# 2K by default: Ghost serves blog images at up to 2000 px wide and 1K at 16:9 is only
+# 1376 px. 1K and 4K are used only when asked for (decided 2026-12-09).
+DEFAULT_RESOLUTION = "2K"
+
+
+def resolve_resolution(requested, model_id, input_size=None):
+    """Return the resolution to request.
+
+    An explicit --resolution always wins. With none: Lite gets 1K (all it supports), an
+    edit matches the input image's size, and a new image gets DEFAULT_RESOLUTION.
+    """
+    if requested:
+        return requested
+    if model_id in ONLY_1K:
+        return "1K"
+    if input_size:
+        max_dim = max(input_size)
+        if max_dim >= 3000:
+            return "4K"
+        if max_dim >= 1500:
+            return "2K"
+        return "1K"
+    return DEFAULT_RESOLUTION
 
 
 def resolve_model(choice=None, env=None):
@@ -433,8 +456,11 @@ def main():
     parser.add_argument(
         "--resolution", "-r",
         choices=["1K", "2K", "4K"],
-        default="1K",
-        help="Output resolution: 1K (default), 2K, or 4K",
+        default=None,
+        help=(
+            "Output resolution: 1K, 2K or 4K. Default 2K for a new image; an edit "
+            "matches the input image's size; lite is always 1K"
+        ),
     )
     parser.add_argument(
         "--api-key", "-k",
@@ -478,8 +504,8 @@ def main():
     except ValueError as e:
         parser.error(str(e))
 
-    if model_id in ONLY_1K and args.resolution != "1K":
-        parser.error(f"{model_id} supports 1K only; use --model flash or pro for {args.resolution}")
+    if model_id in ONLY_1K and args.resolution not in (None, "1K"):
+        parser.error(f"{model_id} supports 1K only; use --model nb3 or pro for {args.resolution}")
 
     # Get API key
     api_key = get_api_key(args.api_key)
@@ -532,24 +558,16 @@ def main():
 
     # Load input image if provided
     input_image = None
-    output_resolution = args.resolution
+    output_resolution = resolve_resolution(args.resolution, model_id)
     if args.input_image:
         try:
             input_image = PILImage.open(args.input_image)
             print(f"Loaded input image: {args.input_image}")
 
-            # Auto-detect resolution if not explicitly set by user
-            if args.resolution == "1K":  # Default value
+            # Match the input's size unless --resolution was given
+            if args.resolution is None:
+                output_resolution = resolve_resolution(None, model_id, input_image.size)
                 width, height = input_image.size
-                max_dim = max(width, height)
-                if max_dim >= 3000:
-                    output_resolution = "4K"
-                elif max_dim >= 1500:
-                    output_resolution = "2K"
-                else:
-                    output_resolution = "1K"
-                if model_id in ONLY_1K:
-                    output_resolution = "1K"
                 print(f"Auto-detected resolution: {output_resolution} (from input {width}x{height})")
         except Exception as e:
             print(f"Error loading input image: {e}", file=sys.stderr)
