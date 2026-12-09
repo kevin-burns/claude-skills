@@ -90,6 +90,7 @@ guarantee.
 | [terraform-registry](./terraform-registry) | `tfreg` | `uv run python` or python3 | stdlib-only; name avoids the `terraform` CLI |
 | [tofu-registry](./tofu-registry) | `tofureg` | `uv run python` or python3 | stdlib-only; name avoids the `tofu` CLI |
 | [source-snapshot](./source-snapshot) | `srcsnap` | `uv run python` or python3 | stdlib-only |
+| [pg-capacity](./pg-capacity) | `pgcap` | uv-only | PEP 723 psycopg dep (only `measure` uses it) |
 | [report-builder](./report-builder) | `rbuild` | uv-only | PEP 723 jinja2 dep — no python3 fallback |
 | [nano-banana-pro-json](./nano-banana-pro-json) | — (inline) | uv-only | PEP 723 google-genai/pillow deps |
 | [terragrunt-skill](./terragrunt-skill) | — (inline) | `bash <abs>` + uv/python3 | shell suite + a stdlib Python helper |

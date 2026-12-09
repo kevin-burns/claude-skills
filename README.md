@@ -2,7 +2,7 @@
 
 ![claude-skills banner](images/banner.webp)
 
-Thirty-three [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
+Thirty-four [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
 kept public so they can be versioned and shared. A skill is a directory with a `SKILL.md`;
 some bundle scripts, evals or reference files. A **subagent** is a different thing: a separate
 assistant, with its own tools and model, that the main session hands a self-contained job to
@@ -33,8 +33,8 @@ Three ways in. Pick by whether you want **all of them or one**, and **a snapshot
 
 | | you get | updates |
 |---|---|---|
-| **Claude Code plugin** | all 33 skills + 9 subagents | `/plugin marketplace update`, deliberate |
-| **Codex plugin** | all 33 skills | `codex plugin marketplace update`, deliberate |
+| **Claude Code plugin** | all 34 skills + 9 subagents | `/plugin marketplace update`, deliberate |
+| **Codex plugin** | all 34 skills | `codex plugin marketplace update`, deliberate |
 | **Symlink** | whichever you pick | instant — it is a live link to this repo |
 
 ### Claude Code — the whole set
@@ -67,7 +67,7 @@ ln -s "$(pwd)/agents/fact-verifier.md" ~/.claude/agents/fact-verifier.md
 
 Symlinking keeps this repo the single source of truth — edits here are picked up immediately.
 Take this path if you're editing the skills as well as using them, or if you want two of them
-rather than thirty-three.
+rather than thirty-four.
 
 [OpenCode](https://opencode.ai/docs/skills/) needs no separate step: it already scans
 `~/.claude/skills/` and `~/.agents/skills/`, so a symlink made for either of the others is
@@ -100,7 +100,7 @@ instead.
 - **It copies.** A plugin install is a snapshot in the harness's cache, not a live link.
   Editing this repo afterwards changes nothing until you update.
 - **It costs context.** Every skill's description loads in every session so the model can
-  decide when to reach for one — about **5.8k tokens always-on** for the full set, before any
+  decide when to reach for one — about **6.0k tokens always-on** for the full set, before any
   skill fires. `claude plugin details claude-skills` prints the per-skill breakdown. If you
   want two or three of these, symlink those instead.
 
@@ -108,7 +108,7 @@ instead.
 
 Three of these skills also live in a repo of their own, published from here on every merge.
 The reason is audience: someone looking for a Ghost publishing tool or a Terragrunt reference
-is not going to find it inside one person's collection of thirty-three skills, and the competing
+is not going to find it inside one person's collection of thirty-four skills, and the competing
 tools for both are standalone. Each mirror is a working plugin in its own right.
 
 | skill | repo | who it is for |
@@ -185,6 +185,7 @@ Reference-grade answers about tools whose docs are large and change often.
 | [terraform-registry](./terraform-registry) | Provider-agnostic CLI to search/inspect the Terraform Registry via its JSON API (no scraping) | [Terraform Registry](https://registry.terraform.io) API |
 | [tofu-registry](./tofu-registry) | Search the OpenTofu Registry and read module inputs/outputs or a resource's documented arguments (best-effort block placement, measured), or its exact schema with `--schema` | [OpenTofu Registry](https://registry.opentofu.org) docs API |
 | [azadvertizer](./azadvertizer) | Offline lookups over Azure Policy / Initiative / RBAC-Role metadata + cross-references, Entra roles, API permissions and resource-type API versions | [AzAdvertizer](https://www.azadvertizer.net) skill data file + index (JSON) |
+| [pg-capacity](./pg-capacity) | Little's Law check of Postgres connections at whatever access you have: pool fan-out from config, pool or pooler stats, or two reads of `pg_stat_database`; every figure labelled observed, derived or assumed | `pg_stat_database`, `pg_stat_activity` (PG 14+) |
 
 ### Engineering workflow
 
@@ -311,6 +312,7 @@ Several agents ship a deterministic behavioral eval under `agents/<name>/evals/`
 - **markdown-converter** — `uv` (uses `uvx markitdown`, no install needed).
 - **nano-banana-pro-json** — `uv` and a `GEMINI_API_KEY` environment variable. No key is bundled.
 - **python-drill** — **nothing to install**: Python 3.10+, standard library only. Progress lives in `~/.local/share/python-drill/` (override with `PYTHON_DRILL_HOME`), outside the skill. Optional `uv` for pandas coding tasks and the three SQLAlchemy practice scripts. Ships no book content; the curriculum cites chapters as further reading.
+- **pg-capacity** — `uv` (PEP 723 script; `uv run` installs psycopg for `measure`), Python 3.12+. `fanout` and `little` need no driver and no database. `measure` needs a read-only login to PostgreSQL 14+; no superuser.
 - **readability** — **nothing to install** beyond a Python you already have. `scripts/cohesion_report.py` is standard library only (`argparse`, `json`, `re`, `sys`, `pathlib`), so `uv run` or `python3` both work. The second half of the skill dispatches a fresh-context sub-agent to read the draft, which needs no package either. Runs after `clear-and-human`, not before.
 - **report-builder** — `uv` (the bundled `scripts/render.py` declares its deps via PEP 723 inline metadata; run with `uv run`). Bootstrap/Chart.js/Plotly load from CDN, or vendor them for offline reports.
 - **social-image-prep** — `sips` (macOS), ImageMagick, or `uv` (for the Pillow fallback). Uses whichever is present.

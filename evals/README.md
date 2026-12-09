@@ -95,6 +95,7 @@ haiku), `--verbose` to stream the trace, `--max-cost-usd` for a hard ceiling.
 | `docs-fork-convert` | `markdown-converter` | local files, not a web source to snapshot |
 | `iac-fork-registry` | `terraform-registry` | "not writing config yet" rules out `terragrunt-skill` |
 | `iac-fork-tofu` | `tofu-registry` | same question as `iac-fork-registry`; only "OpenTofu" separates the two registry skills |
+| `pg-capacity-pool` | `pg-capacity` | pool sizing with no database login; generic Postgres advice sounds right without doing the sum |
 | `negative-no-skill` | **nothing** | see below |
 
 **`writing-fork-persuasive` is the sharpest case in the set** and was written to be
