@@ -1,7 +1,7 @@
 ---
 name: pg-capacity
 description: >-
-  Check whether a Postgres database has enough connections, and where they go, with Little's Law (L = λ × W) applied to queries and to the connections themselves: pool sizing, max_connections, PgBouncer default_pool_size, "too many clients already", connection storms, idle-in-transaction sessions, dead clients kept alive by TCP keepalive. Works with whatever access you have: config only (pool sizes × processes against max_connections), client or pooler metrics (psycopg_pool stats, PgBouncer SHOW STATS, cloud connection metrics), or a read-only login (two reads of pg_stat_database, PostgreSQL 14+). Every figure is labelled config, observed, derived or assumed. Use for capacity planning, sizing a pool, or load-test numbers that do not add up. Query tuning and schema design are not this skill.
+  Check whether a Postgres database has enough connections, and where they go, with Little's Law (L = λ × W) applied to queries and to the connections themselves: pool sizing, max_connections, PgBouncer default_pool_size, "too many clients already", connection storms, idle-in-transaction sessions, dead clients kept alive by TCP keepalive. Works with whatever access you have: config only (pool sizes × processes against max_connections), client or pooler metrics (psycopg_pool stats, PgBouncer SHOW STATS, cloud connection metrics), or a read-only login (two reads of pg_stat_database, PostgreSQL 14+) that holds only pg_read_all_stats; admin logins are refused. Covers self-hosted Postgres, Amazon RDS and Aurora, Azure Database for PostgreSQL, AlloyDB and Cloud SQL. Every figure is labelled config, observed, derived or assumed. Use for capacity planning, sizing a pool, or load-test numbers that do not add up. Query tuning and schema design are not this skill.
 license: MIT
 ---
 
@@ -64,9 +64,68 @@ pgcap measure --env-file ~/.myapp/config.env --interval 60 --poll 0   # counters
 key in `--env-file`, or, if neither is set, from libpq's own `PG*` variables. It refuses a
 value that looks like a connection string. Never echo the variable to check it is set.
 
-`measure` opens one session with `default_transaction_read_only=on` and a 5 s statement
-timeout, and subtracts its own polls from the counts, using the server's own timing so a
-slow network does not erase the workload being measured. `--poll 0` skips the polls.
+`measure` subtracts its own polls from the counts, using the server's own timing so a slow
+network does not erase the workload being measured. `--poll 0` skips the polls.
+
+## Least privilege: the login `measure` needs, and what it refuses
+
+The probe must not be able to damage the database it measures, even by mistake. So the
+login is narrow, the session is read-only, and the tool checks both before it reads anything.
+
+**The login to create.** One role with one grant. Ask the database operator to create it.
+Do not create it yourself unless the user asks you to, and never with an admin login you were
+not given for that purpose.
+
+```sql
+CREATE ROLE pgcap_monitor LOGIN PASSWORD '<from your secret store>';
+GRANT pg_read_all_stats TO pgcap_monitor;
+-- CONNECT on the database is granted to PUBLIC by default; grant it if yours revoked that.
+```
+
+- **`pg_read_all_stats`, not `pg_monitor`.** `pg_monitor` also includes
+  `pg_stat_scan_tables`, which "allows executing monitoring functions that may take
+  `ACCESS SHARE` locks on tables, potentially for a long time" (PostgreSQL docs, predefined
+  roles). pg-capacity needs no lock and no table.
+- **Without any grant it still works**, with less detail. `pg_stat_database` and
+  `pg_settings` are readable by every role. In `pg_stat_activity` an ordinary role sees other
+  roles' sessions with `state` and `backend_type` set to null (`pgstatfuncs.c`,
+  `pg_stat_get_activity`). The tool then counts those rows separately and labels the open
+  count `derived`, not `observed`.
+- **No data access.** The tool reads no table, so the role needs no `SELECT` on anything.
+
+**What the tool refuses.** Before it reads anything, `measure` checks the login and stops
+(exit 2) if it finds any of these:
+
+| It stops on | Why |
+|---|---|
+| a session that is not read-only | every statement must run read-only |
+| `SUPERUSER`, `CREATEROLE`, `BYPASSRLS`, `REPLICATION` | none is needed to read statistics |
+| membership of `rds_superuser`, `azure_pg_admin`, `cloudsqlsuperuser`, `alloydbsuperuser` | the managed admin roles: not superusers to Postgres, but able to do most of what one can |
+| membership of `pg_write_all_data`, `pg_read_all_data`, `pg_signal_backend`, `pg_execute_server_program`, `pg_read_server_files`, `pg_write_server_files` | data access, ending sessions, or running code on the server |
+
+`--allow-privileged-role` overrides the refusal for a person who has decided to accept it.
+The session stays read-only either way. **Do not pass it on your own initiative.** Tell the
+user which privilege the login has, and recommend the narrow role above.
+
+**What the session can do.** Every connection sets `default_transaction_read_only=on`,
+`statement_timeout=5000`, `lock_timeout=1000` and `idle_in_transaction_session_timeout=10000`.
+It runs four fixed `SELECT` statements on `pg_settings`, `pg_roles`, `pg_stat_database` and
+`pg_stat_activity`, and nothing else. A test fails the build if any other statement appears.
+The load it adds is one small query per poll (default every 2 s) and two counter reads.
+
+## Managed platforms
+
+The driver is the same on Amazon RDS and Aurora, Azure flexible server, AlloyDB and Cloud SQL.
+What differs is covered in [references/platforms.md](references/platforms.md), with the
+vendor source for each fact. Read it before `measure` on a managed service. The short form:
+
+- Their admin logins (`rds_superuser`, `azure_pg_admin`, `cloudsqlsuperuser`,
+  `alloydbsuperuser`) are refused. Use a monitoring role.
+- Amazon RDS holds extra slots in `rds.*` settings; `measure` subtracts them when it can read
+  them. Aurora asks for 3 more: pass `--extra-reserved 3`. Azure's 15 are already inside the
+  standard settings.
+- Measure each instance, and connect past the pooler.
+- Some settings cannot be changed: on Azure `client_connection_check_interval` is fixed at 0.
 
 ## Reading the output
 
@@ -124,6 +183,8 @@ apply them unless asked.
 - It does not write to the database. `measure` runs read-only and changes no setting.
 - It does not certify percentile SLOs. Little's Law relates means; a p99 needs its own data.
 - It does not take a connection string as an argument.
+- It does not run with an admin or superuser login unless a person passes `--allow-privileged-role`, and the session stays read-only even then.
+- It does not create roles or grant privileges. It tells the operator which single grant to make.
 
 ## Provenance
 

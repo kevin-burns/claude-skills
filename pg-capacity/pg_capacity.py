@@ -44,6 +44,10 @@ SETTING_NAMES = (
     "idle_in_transaction_session_timeout",
     "idle_session_timeout",
     "server_version_num",
+    # Amazon RDS: slots for rds_superuser and for the internal rds_reserved role, both taken
+    # out of max_connections. Absent on other platforms, where the query returns no row.
+    "rds.rds_superuser_reserved_connections",
+    "rds.rds_reserved_connections",
 )
 
 
@@ -148,11 +152,13 @@ def little(L: float | None = None, rate: float | None = None, latency_s: float |
 
 
 def fanout_report(max_connections: int, superuser_reserved: int, reserved: int,
-                  pools: list[tuple[str, int, int]], keepalive: tuple[int, int, int] | None) -> Report:
+                  pools: list[tuple[str, int, int]], keepalive: tuple[int, int, int] | None,
+                  extra_reserved: int = 0) -> Report:
     r = Report()
-    usable = usable_slots(max_connections, superuser_reserved, reserved)
+    usable = usable_slots(max_connections, superuser_reserved, reserved + extra_reserved)
     r.add("max_connections", max_connections, "", "config")
-    r.add("usable slots", usable, "", "derived", "after superuser_reserved and reserved")
+    r.add("usable slots", usable, "", "derived",
+          "after superuser_reserved, reserved" + (" and --extra-reserved" if extra_reserved else ""))
     demand = 0
     for name, size, count in pools:
         r.add(f"pool {name}", size * count, "slots", "config", f"{size} x {count} processes")
@@ -173,7 +179,7 @@ def fanout_report(max_connections: int, superuser_reserved: int, reserved: int,
 
 
 def measure_report(settings: dict[str, int], a: dict, b: dict, polls: list[dict],
-                   own_xacts: int = 0, own_active_ms: float = 0.0) -> Report:
+                   own_xacts: int = 0, own_active_ms: float = 0.0, extra_reserved: int = 0) -> Report:
     """Turn two pg_stat_database snapshots and a list of pg_stat_activity polls into figures.
 
     `a` and `b` carry: t (epoch s), xacts, active_ms, session_ms, iit_ms, sessions,
@@ -189,10 +195,17 @@ def measure_report(settings: dict[str, int], a: dict, b: dict, polls: list[dict]
     d_iit = b["iit_ms"] - a["iit_ms"]
     d_sess = b["sessions"] - a["sessions"]
 
+    provider_held = (settings.get("rds.rds_superuser_reserved_connections", 0)
+                     + settings.get("rds.rds_reserved_connections", 0))
     usable = usable_slots(settings["max_connections"], settings["superuser_reserved_connections"],
-                          settings.get("reserved_connections", 0))
+                          settings.get("reserved_connections", 0) + provider_held + extra_reserved)
     r.add("window", dt, "s", "observed")
-    r.add("usable slots", usable, "", "derived", f"max_connections {settings['max_connections']}")
+    note = f"max_connections {settings['max_connections']}"
+    if provider_held:
+        note += f", {provider_held} held by rds.* reserve settings"
+    if extra_reserved:
+        note += f", {extra_reserved} more held back by the provider (--extra-reserved)"
+    r.add("usable slots", usable, "", "derived", note)
 
     lam = dx / dt
     L_db = d_active / 1000 / dt
@@ -219,8 +232,13 @@ def measure_report(settings: dict[str, int], a: dict, b: dict, polls: list[dict]
     if polls:
         opens = [p["open"] for p in polls]
         mean_open, peak_open = sum(opens) / len(opens), max(opens)
-        r.add("open connections mean", mean_open, "", "observed", f"{len(polls)} polls, cluster-wide")
-        r.add("open connections peak", peak_open, "", "observed")
+        hidden = max(p.get("hidden", 0) for p in polls)
+        if hidden:
+            r.add("open connections mean", mean_open, "", "derived",
+                  f"{len(polls)} polls; up to {hidden} rows of other roles counted without their type")
+        else:
+            r.add("open connections mean", mean_open, "", "observed", f"{len(polls)} polls, cluster-wide")
+        r.add("open connections peak", peak_open, "", "derived" if hidden else "observed")
         if mean_life is not None and d_sess:
             r.add("open predicted (rate x life)", d_sess / dt * mean_life, "", "derived",
                   "below the observed mean means lives are longer than the floor")
@@ -245,6 +263,49 @@ def measure_report(settings: dict[str, int], a: dict, b: dict, polls: list[dict]
         r.findings.append(Finding(lvl, "idle_in_transaction_session_timeout is off: a client that ran "
                                   "BEGIN and stalled keeps its slot and its locks"))
     return r
+
+
+# Roles that make a login able to change data, roles or the server. pg-capacity needs none of
+# them: pg_read_all_stats is enough. Provider admin roles are listed by name because they are
+# ordinary roles to Postgres, not superusers, yet they can do most of what a superuser can.
+REFUSED_ROLE_MEMBERSHIPS = (
+    "rds_superuser", "azure_pg_admin", "cloudsqlsuperuser", "alloydbsuperuser",
+    "pg_write_all_data", "pg_read_all_data", "pg_execute_server_program",
+    "pg_write_server_files", "pg_read_server_files", "pg_signal_backend",
+)
+
+
+def assess_privileges(p: dict) -> tuple[bool, list[Finding], list[Figure]]:
+    """Decide whether the login is narrow enough to run with. Pure: `p` comes from the server.
+
+    Keys: rolsuper, rolcreaterole, rolbypassrls, rolreplication, rolcreatedb (bool),
+    memberships (list of names from REFUSED_ROLE_MEMBERSHIPS that the login holds),
+    read_all_stats (bool), read_only (str 'on'/'off').
+    """
+    reasons = []
+    if p.get("rolsuper"):
+        reasons.append("superuser")
+    for attr in ("rolcreaterole", "rolbypassrls", "rolreplication"):
+        if p.get(attr):
+            reasons.append(attr.removeprefix("rol").upper())
+    reasons += [f"member of {m}" for m in p.get("memberships", [])]
+    findings: list[Finding] = []
+    figures = [Figure("login privileges", ", ".join(reasons) or "none beyond login", "", "observed")]
+    if p.get("rolcreatedb"):
+        findings.append(Finding("info", "the login can create databases; a monitoring login does not need that"))
+    if p.get("read_all_stats"):
+        figures.append(Figure("can see other roles' sessions", "yes", "", "observed", "pg_read_all_stats"))
+    else:
+        figures.append(Figure("can see other roles' sessions", "no", "", "observed",
+                              "open counts include them without their type; grant pg_read_all_stats"))
+    if p.get("read_only") != "on":
+        findings.append(Finding("high", "the session is not read-only; pg-capacity stops"))
+        return False, findings, figures
+    if reasons:
+        findings.append(Finding("high", "this login is more privileged than pg-capacity needs ("
+                                + ", ".join(reasons) + "). Use a login with only pg_read_all_stats"))
+        return False, findings, figures
+    return True, findings, figures
 
 
 def read_env_file(path: Path, key: str) -> str | None:
@@ -273,12 +334,30 @@ select extract(epoch from clock_timestamp())::float8,
        sessions, sessions_abandoned, sessions_fatal, sessions_killed
 from pg_stat_database where datname = current_database()
 """
+# Without pg_read_all_stats, Postgres hides `state` and `backend_type` of other roles'
+# sessions (pgstatfuncs.c, pg_stat_get_activity). Their rows still appear, so they are counted
+# separately as "hidden": a row with a role and a database but no visible type. Requiring a
+# database leaves out background workers such as the logical replication launcher, which run
+# under a role but connect to no database. Parallel workers of another role's query still
+# count, which is why the figure is labelled derived, not observed.
 POLL_SQL = """
-select count(*) filter (where pid <> pg_backend_pid()),
-       count(*) filter (where state = 'active' and pid <> pg_backend_pid()),
+select count(*) filter (where backend_type = 'client backend' and pid <> pg_backend_pid()),
+       count(*) filter (where backend_type is null and usesysid is not null and datid is not null),
+       count(*) filter (where backend_type = 'client backend' and state = 'active'
+                        and pid <> pg_backend_pid()),
        extract(epoch from clock_timestamp() - statement_timestamp()) * 1000
-from pg_stat_activity where backend_type = 'client backend'
+from pg_stat_activity
 """
+SETTINGS_SQL = "select name, setting from pg_settings where name = any(%s)"
+PRIVILEGES_SQL = """
+select r.rolsuper, r.rolcreaterole, r.rolbypassrls, r.rolreplication, r.rolcreatedb,
+       array(select b.rolname from pg_roles b
+             where b.rolname = any(%s) and pg_has_role(current_user, b.oid, 'USAGE')),
+       pg_has_role(current_user, 'pg_read_all_stats', 'USAGE'),
+       current_setting('transaction_read_only')
+from pg_roles r where r.rolname = current_user
+"""
+ALL_SQL = (COUNTERS_SQL, POLL_SQL, SETTINGS_SQL, PRIVILEGES_SQL)
 
 
 def _snapshot(cur) -> dict:
@@ -288,13 +367,27 @@ def _snapshot(cur) -> dict:
             "iit_ms": float(iit), "sessions": int(s), "abandoned": int(ab), "fatal": int(fa), "killed": int(ki)}
 
 
-def run_measure(conninfo: str, interval: float, poll: float) -> Report:
+SESSION_OPTIONS = ("-c default_transaction_read_only=on -c statement_timeout=5000 "
+                   "-c lock_timeout=1000 -c idle_in_transaction_session_timeout=10000")
+
+
+def run_measure(conninfo: str, interval: float, poll: float, extra_reserved: int = 0,
+                allow_privileged: bool = False) -> Report:
     import psycopg  # imported here so the pure functions and their tests need no driver
 
-    opts = "-c default_transaction_read_only=on -c statement_timeout=5000"
-    with psycopg.connect(conninfo, autocommit=True, options=opts, application_name="pg-capacity") as conn:
+    with psycopg.connect(conninfo, autocommit=True, options=SESSION_OPTIONS,
+                         application_name="pg-capacity") as conn:
         cur = conn.cursor()
-        cur.execute("select name, setting from pg_settings where name = any(%s)", (list(SETTING_NAMES),))
+        cur.execute(PRIVILEGES_SQL, (list(REFUSED_ROLE_MEMBERSHIPS),))
+        su, cr, byp, repl, cdb, members, ras, ro = cur.fetchone()
+        ok, pfind, pfig = assess_privileges({
+            "rolsuper": su, "rolcreaterole": cr, "rolbypassrls": byp, "rolreplication": repl,
+            "rolcreatedb": cdb, "memberships": list(members), "read_all_stats": ras, "read_only": ro})
+        if not ok and not (allow_privileged and ro == "on"):
+            r = Report(figures=pfig, findings=pfind)
+            print(r.to_text(), file=sys.stderr)
+            raise SystemExit(2)
+        cur.execute(SETTINGS_SQL, (list(SETTING_NAMES),))
         settings = {k: int(v) for k, v in cur.fetchall() if v not in (None, "")}
         if settings.get("server_version_num", 0) < 140000:
             raise SystemExit("measure needs PostgreSQL 14+ (session counters). Use fanout and little instead.")
@@ -306,16 +399,20 @@ def run_measure(conninfo: str, interval: float, poll: float) -> Report:
                 time.sleep(max(0.0, end - time.monotonic()))
                 break
             cur.execute(POLL_SQL)
-            o, act, srv_ms = cur.fetchone()
+            o, hidden, act, srv_ms = cur.fetchone()
             # Server-side time, not client round trip: over a VPN the round trip can be
             # larger than the whole workload being measured.
             own_ms += float(srv_ms)
             own += 1
-            polls.append({"open": int(o), "active": int(act)})
+            polls.append({"open": int(o) + int(hidden), "hidden": int(hidden), "active": int(act)})
             time.sleep(max(0.0, min(poll, end - time.monotonic())))
         own += 1  # snapshot `a` commits after it reads, so `b` counts it
         b = _snapshot(cur)
-    return measure_report(settings, a, b, polls, own_xacts=own, own_active_ms=own_ms)
+    r = measure_report(settings, a, b, polls, own_xacts=own, own_active_ms=own_ms,
+                       extra_reserved=extra_reserved)
+    r.figures[:0] = pfig
+    r.findings[:0] = pfind
+    return r
 
 
 def resolve_conninfo(dsn_env: str, env_file: str | None) -> str:
@@ -337,6 +434,8 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--max-connections", type=int, required=True)
     f.add_argument("--superuser-reserved", type=int, default=3)
     f.add_argument("--reserved", type=int, default=0, help="reserved_connections (PG 16+)")
+    f.add_argument("--extra-reserved", type=int, default=0,
+                   help="slots a managed service holds back for itself (see SKILL.md)")
     f.add_argument("--pool", action="append", default=[], metavar="NAME=SIZE[xCOUNT]")
     f.add_argument("--keepalive", metavar="IDLE,INTERVAL,COUNT", help="tcp_keepalives_* (0 = OS default)")
 
@@ -349,6 +448,10 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--dsn-env", default="DATABASE_URL", help="variable holding the connection string")
     m.add_argument("--env-file", help="dotenv-style file to read --dsn-env from")
     m.add_argument("--interval", type=float, default=60.0, help="seconds between the two reads")
+    m.add_argument("--extra-reserved", type=int, default=0,
+                   help="slots a managed service holds back for itself (see SKILL.md)")
+    m.add_argument("--allow-privileged-role", action="store_true",
+                   help="run even if the login is more privileged than needed (the session stays read-only)")
     m.add_argument("--poll", type=float, default=2.0,
                    help="seconds between pg_stat_activity polls; 0 = no polls, counters only")
 
@@ -364,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
                 p.error("--keepalive needs IDLE,INTERVAL,COUNT")
             ka = (parts[0], parts[1], parts[2])
         rep = fanout_report(args.max_connections, args.superuser_reserved, args.reserved,
-                            [parse_pool(s) for s in args.pool], ka)
+                            [parse_pool(s) for s in args.pool], ka, args.extra_reserved)
     elif args.cmd == "little":
         lat = args.latency_ms / 1000 if args.latency_ms is not None else None
         res = little(args.L, args.rate, lat)
@@ -377,7 +480,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if "://" in args.dsn_env or "@" in args.dsn_env or "=" in args.dsn_env:
             p.error("--dsn-env takes the NAME of a variable, not a connection string")
-        rep = run_measure(resolve_conninfo(args.dsn_env, args.env_file), args.interval, args.poll)
+        rep = run_measure(resolve_conninfo(args.dsn_env, args.env_file), args.interval, args.poll,
+                          args.extra_reserved, args.allow_privileged_role)
 
     print(rep.to_json() if args.json else rep.to_text())
     return 0

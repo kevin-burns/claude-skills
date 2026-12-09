@@ -100,7 +100,7 @@ instead.
 - **It copies.** A plugin install is a snapshot in the harness's cache, not a live link.
   Editing this repo afterwards changes nothing until you update.
 - **It costs context.** Every skill's description loads in every session so the model can
-  decide when to reach for one — about **6.0k tokens always-on** for the full set, before any
+  decide when to reach for one — about **6.1k tokens always-on** for the full set, before any
   skill fires. `claude plugin details claude-skills` prints the per-skill breakdown. If you
   want two or three of these, symlink those instead.
 
@@ -313,7 +313,7 @@ Several agents ship a deterministic behavioral eval under `agents/<name>/evals/`
 - **markdown-converter** — `uv` (uses `uvx markitdown`, no install needed).
 - **nano-banana-pro-json** — `uv` and a `GEMINI_API_KEY` environment variable. No key is bundled.
 - **python-drill** — **nothing to install**: Python 3.10+, standard library only. Progress lives in `~/.local/share/python-drill/` (override with `PYTHON_DRILL_HOME`), outside the skill. Optional `uv` for pandas coding tasks and the three SQLAlchemy practice scripts. Ships no book content; the curriculum cites chapters as further reading.
-- **pg-capacity** — `uv` (PEP 723 script; `uv run` installs psycopg for `measure`), Python 3.12+. `fanout` and `little` need no driver and no database. `measure` needs a read-only login to PostgreSQL 14+; no superuser.
+- **pg-capacity** — `uv` (PEP 723 script; `uv run` installs psycopg for `measure`), Python 3.12+. `fanout` and `little` need no driver and no database. `measure` needs PostgreSQL 14+ and a login with only `pg_read_all_stats`; it refuses admin logins. Works the same on self-hosted Postgres, RDS, Aurora, Azure, AlloyDB and Cloud SQL.
 - **readability** — **nothing to install** beyond a Python you already have. `scripts/cohesion_report.py` is standard library only (`argparse`, `json`, `re`, `sys`, `pathlib`), so `uv run` or `python3` both work. The second half of the skill dispatches a fresh-context sub-agent to read the draft, which needs no package either. Runs after `clear-and-human`, not before.
 - **report-builder** — `uv` (the bundled `scripts/render.py` declares its deps via PEP 723 inline metadata; run with `uv run`). Bootstrap/Chart.js/Plotly load from CDN, or vendor them for offline reports.
 - **social-image-prep** — `sips` (macOS), ImageMagick, or `uv` (for the Pillow fallback). Uses whichever is present.

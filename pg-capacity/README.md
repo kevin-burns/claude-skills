@@ -43,6 +43,10 @@ that 15% of its sessions had ended with the client gone, each able to hold a slo
 - It does not certify percentile SLOs. Little's Law relates means.
 - It does not take a connection string as an argument, because `ps` would show it. It reads
   the string from an environment variable, a dotenv-style file or libpq's `PG*` variables.
+- It does not run with an admin login. `measure` stops if the login is a superuser, can
+  create roles, or belongs to an admin role such as `rds_superuser`, `azure_pg_admin`,
+  `cloudsqlsuperuser` or `alloydbsuperuser`.
+- It does not create roles or grant privileges.
 
 ## How to use this skill
 
@@ -122,10 +126,27 @@ Use this method with pool statistics, PgBouncer `SHOW STATS`, cloud metrics or l
 3. If you have all three values, give all three. The tool shows the ratio between them.
    A ratio near 1 shows that the values agree.
 
+### Prepare a monitoring login
+
+CAUTION: Do not use an admin login. The tool stops if the login has more privileges than it
+needs.
+
+1. Ask the database operator to create one login for the tool:
+
+   ```sql
+   CREATE ROLE pgcap_monitor LOGIN PASSWORD '<from your secret store>';
+   GRANT pg_read_all_stats TO pgcap_monitor;
+   ```
+
+2. Do not grant `pg_monitor`. It also gives functions that can lock tables.
+3. If the platform does not let you grant `pg_read_all_stats`, use the login without it.
+   The tool then counts other roles' sessions without their type, and labels the count
+   `derived`.
+
 ### Measure a live database
 
-CAUTION: Use a read-only login. The tool sets the session to read-only, but a read-only role
-is the safer control.
+CAUTION: The tool runs only `SELECT` statements on statistics views. It sets the session to
+read-only and sets short statement and lock timeouts.
 
 1. Put the connection string in an environment variable or in a dotenv file.
    Do not type the connection string on the command line.
@@ -143,6 +164,9 @@ is the safer control.
 
 4. To read the counters only, add `--poll 0`. The tool then does not count open connections.
 5. Run the measurement again at a busy time. A quiet period gives low values.
+6. On a managed service, read `references/platforms.md` first. Measure each instance on its
+   own. Connect to the database, not to the pooler.
+7. On Aurora, add `--extra-reserved 3`. AWS asks for 3 connections for its automation.
 
 ### Read the result
 
@@ -201,8 +225,8 @@ show in a safe-mode session. This does not mean that the installation is broken.
 - [uv](https://docs.astral.sh/uv/). The script is a PEP 723 script, so `uv run` installs
   psycopg for `measure`. `fanout` and `little` need no driver.
 - Python 3.12 or later.
-- For `measure`: PostgreSQL 14 or later and a login that can read `pg_stat_database`,
-  `pg_stat_activity` and `pg_settings`. Any role can; no superuser is needed.
+- For `measure`: PostgreSQL 14 or later, and a login with `pg_read_all_stats` and no admin
+  role. A login with no grant works too, with less detail. See SKILL.md.
 
 ## Tests
 

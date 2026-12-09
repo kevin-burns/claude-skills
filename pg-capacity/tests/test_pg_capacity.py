@@ -220,3 +220,87 @@ def test_cli_fanout_json(capsys):
 def test_cli_little_text(capsys):
     assert pc.main(["little", "--rate", "3000", "--latency-ms", "212"]) == 0
     assert "636" in capsys.readouterr().out
+
+
+# ---- least privilege
+NARROW = {"rolsuper": False, "rolcreaterole": False, "rolbypassrls": False, "rolreplication": False,
+          "rolcreatedb": False, "memberships": [], "read_all_stats": True, "read_only": "on"}
+
+
+def test_narrow_login_is_accepted():
+    ok, findings, _ = pc.assess_privileges(NARROW)
+    assert ok and not [f for f in findings if f.level == "high"]
+
+
+@pytest.mark.parametrize("change", [{"rolsuper": True}, {"rolcreaterole": True}, {"rolbypassrls": True},
+                                    {"rolreplication": True}, {"memberships": ["rds_superuser"]},
+                                    {"memberships": ["azure_pg_admin"]}, {"memberships": ["cloudsqlsuperuser"]},
+                                    {"memberships": ["alloydbsuperuser"]}, {"memberships": ["pg_write_all_data"]}])
+def test_privileged_login_is_refused(change):
+    ok, findings, _ = pc.assess_privileges(dict(NARROW, **change))
+    assert not ok and any(f.level == "high" for f in findings)
+
+
+def test_session_that_is_not_read_only_is_refused():
+    ok, findings, _ = pc.assess_privileges(dict(NARROW, read_only="off"))
+    assert not ok and any("not read-only" in f.text for f in findings)
+
+
+def test_without_read_all_stats_the_gap_is_stated():
+    _, _, figures = pc.assess_privileges(dict(NARROW, read_all_stats=False))
+    row = next(f for f in figures if f.name == "can see other roles' sessions")
+    assert row.value == "no" and "pg_read_all_stats" in row.note
+
+
+def test_every_statement_is_a_select():
+    # The probe must never write, lock or change anything. Every SQL it runs is one of these.
+    for sql in pc.ALL_SQL:
+        body = sql.strip().lower()
+        assert body.startswith("select"), sql
+        for word in ("insert ", "update ", "delete ", "alter ", "create ", "drop ", "grant ",
+                     "truncate ", "vacuum", "lock ", "set ", "pg_terminate", "pg_cancel", "pg_reload"):
+            assert word not in body, (word, sql)
+
+
+def test_no_other_execute_call_bypasses_the_constants():
+    src = (HERE.parent / "pg_capacity.py").read_text()
+    calls = [line.strip() for line in src.splitlines() if "cur.execute(" in line]
+    assert calls and all(c.startswith(("cur.execute(COUNTERS_SQL", "cur.execute(POLL_SQL",
+                                       "cur.execute(SETTINGS_SQL", "cur.execute(PRIVILEGES_SQL"))
+                         for c in calls), calls
+
+
+def test_session_options_pin_read_only_and_timeouts():
+    for opt in ("default_transaction_read_only=on", "statement_timeout=", "lock_timeout="):
+        assert opt in pc.SESSION_OPTIONS
+
+
+# ---- reserved slots and hidden rows
+def test_extra_reserved_reduces_usable_slots():
+    # Discrimination: 90 slots demanded fit in 97 usable, but not once 10 are held back.
+    held = pc.fanout_report(100, 3, 0, [("web", 10, 9)], None, extra_reserved=10)
+    assert fig(held, "usable slots").value == 87 and "high" in levels(held)
+    assert pc.fanout_report(100, 3, 0, [("web", 10, 9)], None).findings == []
+
+
+def test_measure_extra_reserved():
+    rep = pc.measure_report(SETTINGS, snap(0, 0, 0.0), snap(10, 1, 1.0), [], extra_reserved=2)
+    assert fig(rep, "usable slots").value == 15
+
+
+def test_hidden_rows_downgrade_open_count_to_derived():
+    polls = [{"open": 6, "hidden": 4, "active": 0}]
+    rep = pc.measure_report(SETTINGS, snap(0, 0, 0.0), snap(10, 1, 1.0), polls)
+    row = fig(rep, "open connections mean")
+    assert row.basis == "derived" and "other roles" in row.note
+
+
+def test_rds_reserve_settings_are_subtracted():
+    # AWS: usable = max_connections - superuser_reserved - rds.rds_superuser_reserved (100-3-2 = 95)
+    s = dict(SETTINGS, max_connections=100, **{"rds.rds_superuser_reserved_connections": 2})
+    rep = pc.measure_report(s, snap(0, 0, 0.0), snap(10, 1, 1.0), [])
+    assert fig(rep, "usable slots").value == 95 and "rds" in fig(rep, "usable slots").note
+
+
+def test_hidden_filter_requires_a_database():
+    assert "datid is not null" in pc.POLL_SQL
