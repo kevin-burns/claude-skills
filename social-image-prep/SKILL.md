@@ -68,6 +68,24 @@ The `^` suffix fills the target area (may overshoot one dimension), then `-exten
 
 For ImageMagick 6, replace `magick` with `convert`.
 
+### Check the crop before you ship it
+
+A centre crop is safe when the target is close to the source shape: 16:9 to 1.91:1 (LinkedIn,
+Reddit, og:image) loses only a thin strip top and bottom. It is not safe for a square or a 4:5
+portrait cut from a 16:9 image: a square drops 44% of the width, a 4:5 portrait 55%.
+
+Look at the result. If the subject sits off centre, anchor the crop to it instead:
+
+```bash
+magick INPUT -resize 1000x1000^ -gravity east -extent 1000x1000 -quality 90 OUTPUT.jpg   # or west
+```
+
+If the image reads left to right, with the input on one side and the result on the other, no
+square crop keeps both halves. Measured on a blog hero on 2026-12-10: the centre crop cut the
+ends off the output bands, and `-gravity east` kept them but lost most of the input stream.
+Regenerate at the target ratio instead (nano-banana-pro-json with `--aspect-ratio 1:1`) rather
+than shipping a crop that drops half the picture.
+
 ### Python PIL (fallback)
 
 ```python
@@ -104,9 +122,10 @@ cropped.save("OUTPUT.jpg", "JPEG", quality=90)
 2. Detect available image tool
 3. Ask which platforms (or do all if user says "all")
 4. Resize for each target using aspect-ratio-safe crop
-5. Verify file size (especially Bluesky 1MB limit -- lower quality to 80 if needed)
-6. Report output paths and file sizes
-7. Name outputs with platform suffix: `image-linkedin.jpg`, `image-bluesky.jpg`
+5. Look at every square or portrait output (see "Check the crop before you ship it"); re-crop with `-gravity` or regenerate if it lost the subject
+6. Verify file size (especially Bluesky 1MB limit -- lower quality to 80 if needed)
+7. Report output paths and file sizes
+8. Name outputs with platform suffix: `image-linkedin.jpg`, `image-bluesky.jpg`
 
 ## Batch mode
 
