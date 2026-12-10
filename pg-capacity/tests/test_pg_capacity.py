@@ -304,3 +304,20 @@ def test_rds_reserve_settings_are_subtracted():
 
 def test_hidden_filter_requires_a_database():
     assert "datid is not null" in pc.POLL_SQL
+
+
+# ---- the "W is high" diagnostics in SKILL.md stay read-only
+def test_w_diagnostics_are_read_only_selects():
+    import re
+
+    text = (HERE.parent / "SKILL.md").read_text()
+    section = text.split("## When W is high, the cause is usually elsewhere")[1].split("\n## ")[0]
+    blocks = re.findall(r"```sql\n(.*?)```", section, re.S)
+    assert blocks, "the diagnostics section lost its SQL"
+    body = "\n".join(line for line in "\n".join(blocks).splitlines() if not line.strip().startswith("--"))
+    statements = [s.strip() for s in body.split(";") if s.strip()]
+    assert len(statements) == 3
+    for stmt in statements:
+        assert stmt.upper().startswith("SELECT"), stmt
+        writes = r"\b(INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|GRANT|SET|VACUUM|TRUNCATE)\b"
+        assert not re.search(writes, stmt, re.I), stmt

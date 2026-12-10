@@ -176,9 +176,65 @@ Things to know before drawing a conclusion:
 Settings changes are the operator's call. Propose them with the measured numbers; do not
 apply them unless asked.
 
+## When W is high, the cause is usually elsewhere
+
+A hold time well above what the queries themselves need means something else is keeping the
+connection: an open transaction, bloat the reader has to step over, or a write that does more
+work than it should. Fixing those lowers W without touching a pool size. Each check below is
+one read-only query that the `pg_read_all_stats` login from the least-privilege section can run.
+
+```sql
+-- Open transactions: an idle one holds its slot, its locks and the vacuum horizon
+SELECT pid, usename, state, now() - xact_start AS xact_age
+  FROM pg_stat_activity
+ WHERE xact_start IS NOT NULL
+ ORDER BY xact_start
+ LIMIT 10;
+
+-- Dead rows, bulk deletes, and how many updates were HOT (heap-only, no index writes)
+SELECT relname, n_live_tup, n_dead_tup, n_tup_upd, n_tup_hot_upd, n_tup_del, last_autovacuum
+  FROM pg_stat_user_tables
+ ORDER BY n_dead_tup DESC
+ LIMIT 10;
+
+-- Indexes never scanned since the last stats reset; every write still pays for them
+SELECT relname, indexrelname, idx_scan, pg_relation_size(indexrelid) AS bytes
+  FROM pg_stat_user_indexes
+ WHERE idx_scan = 0
+ ORDER BY bytes DESC
+ LIMIT 10;
+```
+
+How to read them:
+
+- **An `idle in transaction` row with a large `xact_age`** is the cheapest find: fix the code
+  path that keeps the transaction open (often an external API call inside it), and set the
+  timeout in step 5 above.
+- **A table where `n_tup_hot_upd` is a small share of `n_tup_upd`** rewrites its index entries
+  on every update. Either an index covers a column that every update changes, or the page has
+  no free space (default `fillfactor` 100). A table where the same rows are updated over and
+  over (counters, appended JSONB) also bloats; facts that accumulate belong in their own table.
+- **High `n_tup_del` with high `n_dead_tup`** points at bulk `DELETE` for retention.
+  Partitioning and dropping a partition avoids the dead rows.
+- **An unused index** is a candidate, not a verdict: the count starts at the last stats reset,
+  and a unique or primary-key index enforces a constraint even when no query scans it.
+
+The fixes are schema and query work, which this skill does not do. Hand them to a Postgres
+best-practices skill if one is installed:
+
+- **supabase-postgres-best-practices** ([supabase/agent-skills](https://github.com/supabase/agent-skills), MIT): rules for
+  vacuum, partitioning, short transactions, index choice and JSONB, for Postgres anywhere.
+- **postgres-best-practices** ([neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills), Apache-2.0):
+  schema design, indexing, query optimisation and performance diagnostics.
+
+These checks follow the argument of Neon's
+[Postgres mistakes we all still make](https://neon.com/blog/postgres-mistakes-we-all-still-make):
+each mistake ends as a connection held for longer.
+
 ## What this skill does not do
 
-- It does not tune queries, indexes or schema. It tells you whether W is the problem.
+- It does not tune queries, indexes or schema. It tells you whether W is the problem, points
+  at the likely cause, and hands the fix to a best-practices skill.
 - It does not load-test. It reads what a system is already doing, or works from config.
 - It does not write to the database. `measure` runs read-only and changes no setting.
 - It does not certify percentile SLOs. Little's Law relates means; a p99 needs its own data.
