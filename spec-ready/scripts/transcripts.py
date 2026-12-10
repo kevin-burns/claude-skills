@@ -150,6 +150,11 @@ def find_transcript(env: Mapping[str, str], home: Path, cwd: Path) -> tuple[Harn
         if len(matches) == 1:
             return "claude-code", matches[0]
         return None  # ambiguous: a copy elsewhere could be planted, so read neither
+    if untranscribed_harness(env):
+        # The Codex lookup below matches on working directory alone, so inside another harness it
+        # would read an unrelated Codex conversation from the same folder (found 2026-12-10: under
+        # Vibe in /tmp it picked up an old Codex session and reported harness "codex").
+        return None
     sessions = home / ".codex" / "sessions"
     if sessions.is_dir():
         candidates = sorted(sessions.rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)

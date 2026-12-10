@@ -144,3 +144,10 @@ def test_vibe_marker_does_not_hide_a_readable_claude_transcript(tmp_path):
     path.write_text("")
     env = {"CLAUDE_CODE_SESSION_ID": "abc", "VIBE_SESSION": "v"}
     assert find_transcript(env, tmp_path, cwd) == ("claude-code", path)
+
+
+def test_vibe_session_never_reads_a_codex_transcript_from_the_same_folder(tmp_path):
+    base = tmp_path / ".codex" / "sessions" / "2026" / "12" / "10"
+    write_jsonl(base / "rollout-a.jsonl", [{"type": "session_meta", "payload": {"cwd": "/shared"}}])
+    assert find_transcript({}, tmp_path, Path("/shared")) is not None  # the trap is real without the marker
+    assert find_transcript({"VIBE_SESSION": "v"}, tmp_path, Path("/shared")) is None
