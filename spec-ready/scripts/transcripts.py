@@ -122,6 +122,23 @@ def _codex_cwd(path: Path) -> str | None:
     return None
 
 
+# Harnesses that are recognisable but keep no transcript this reader could use: the environment
+# variable each sets, and why there is nothing to read. Mistral Vibe Code sets VIBE_SESSION; its
+# session store is a recovery journal pruned at checkpoints (2026-12-10: a session's records 1-463
+# were gone, three person turns left across two sessions), so the person's turns are not on disk.
+NO_TRANSCRIPT: dict[str, tuple[str, str]] = {
+    "vibe": ("VIBE_SESSION", "Vibe Code keeps no full transcript on disk"),
+}
+
+
+def untranscribed_harness(env: Mapping[str, str]) -> str | None:
+    """The harness running this, when it is one known to keep no readable transcript."""
+    for harness, (variable, _) in NO_TRANSCRIPT.items():
+        if env.get(variable):
+            return harness
+    return None
+
+
 def find_transcript(env: Mapping[str, str], home: Path, cwd: Path) -> tuple[Harness, Path] | None:
     session = env.get("CLAUDE_CODE_SESSION_ID")
     if session:

@@ -310,3 +310,21 @@ def test_cli_turns_lists_only_the_persons_turns_with_ids(tmp_path):
     assert done.returncode == 0
     listed = json.loads(done.stdout)
     assert [x["id"] for x in listed] == [f"u-{k}" for k in TEXT]
+
+
+def test_vibe_attested_rows_say_why_there_is_no_transcript():
+    doc = run_gate(proposals(), DEFAULT_ITEMS, None, [Yes()], None, "vibe")
+    assert doc["mode"] == "attested" and doc["pass"] is False and doc["harness"] == "vibe"
+    reasons = {r["reason"] for r in doc["items"] if r["status"] == "attested"}
+    assert reasons == {"no transcript (Vibe Code keeps no full transcript on disk): the agent's word only"}
+
+
+def test_cli_under_vibe_is_attested_and_names_vibe(tmp_path):
+    (tmp_path / "repo").mkdir()
+    env = {"HOME": str(tmp_path), "PATH": "/nonexistent", "VIBE_SESSION": "c9fa198a"}
+    a = write(tmp_path / "a.json", answers_for_all())
+    done = check(tmp_path, env, "--answers", str(a), "--answers-from", "session-model")
+    assert done.returncode == 2
+    doc = readiness_doc(tmp_path)
+    assert doc["harness"] == "vibe" and doc["mode"] == "attested" and doc["pass"] is False
+    assert "Vibe Code keeps no full transcript" in done.stdout

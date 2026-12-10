@@ -61,7 +61,9 @@ each may take up to a minute. Keep proposals and the gate's files in a scratch d
    the turn is the one in which they said so and the quote is copied from it. The gate checks the
    quote is in that turn and records the override as a calibration label.
 5. **Exit 2 (attested).** Tell the person no transcript could be read, so their decisions cannot be
-   checked against their own words, and nothing is settled. Continue only if the person explicitly agrees to continue unverified; then run
+   checked against their own words, and nothing is settled. Give the reason the gate reports: under
+   Mistral Vibe Code it is that Vibe keeps no full transcript on disk, so this is the normal path
+   there, not a fault. Continue only if the person explicitly agrees to continue unverified; then run
    `gate.py accept-attested --out $D --reason "<their words>"`.
 6. **Boundaries.** If the boundaries item names a boundary (not "none"), check the implementation
    decisions against the matching file of the `software-design-rules` skill when it is installed;

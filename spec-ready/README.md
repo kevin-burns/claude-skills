@@ -55,6 +55,10 @@ What the gate cannot stop, stated plainly:
   2026-11-11) offers `--ephemeral` and a read-only sandbox but no way to turn tools off, so the gate
   does not call it as a verifier; Codex sessions use the subagent or session-model path, or a local
   Ollama model.
+- **Mistral Vibe Code.** Always attested. Vibe keeps its sessions as a recovery journal pruned at
+  checkpoints, so the person's turns are not on disk to read (checked 2026-12-10: one session's
+  records 1–463 were gone). The gate recognises a Vibe session by `VIBE_SESSION` and says so in
+  each item's reason, instead of a bare "no transcript".
 - **Calibration.** No verifier has been calibrated on planning conversations yet. Overrides are
   recorded in readiness.json so that it can be.
 

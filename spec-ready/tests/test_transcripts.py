@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from transcripts import Turn, find_transcript, load_user_turns, normalise, turn_hash
+from transcripts import Turn, find_transcript, load_user_turns, normalise, turn_hash, untranscribed_harness
 
 
 def write_jsonl(path: Path, records: list[dict]) -> Path:
@@ -129,3 +129,18 @@ def test_find_transcript_refuses_an_ambiguous_session_id(tmp_path):
     write_jsonl(tmp_path / ".claude" / "projects" / "-a" / "abc.jsonl", [])
     write_jsonl(tmp_path / ".claude" / "projects" / "-b" / "abc.jsonl", [])
     assert find_transcript({"CLAUDE_CODE_SESSION_ID": "abc"}, tmp_path, Path("/x")) is None
+
+
+def test_vibe_session_is_recognised_as_untranscribed():
+    assert untranscribed_harness({"VIBE_SESSION": "c9fa198a"}) == "vibe"
+    assert untranscribed_harness({"VIBE_SESSION": ""}) is None
+    assert untranscribed_harness({}) is None
+
+
+def test_vibe_marker_does_not_hide_a_readable_claude_transcript(tmp_path):
+    cwd = Path("/x")
+    path = tmp_path / ".claude" / "projects" / "-x" / "abc.jsonl"
+    path.parent.mkdir(parents=True)
+    path.write_text("")
+    env = {"CLAUDE_CODE_SESSION_ID": "abc", "VIBE_SESSION": "v"}
+    assert find_transcript(env, tmp_path, cwd) == ("claude-code", path)

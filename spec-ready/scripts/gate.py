@@ -27,7 +27,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from items import Item, ItemsError, load_items
-from transcripts import Turn, find_transcript, load_user_turns, normalise, turn_hash
+from transcripts import (
+    NO_TRANSCRIPT,
+    Turn,
+    find_transcript,
+    load_user_turns,
+    normalise,
+    turn_hash,
+    untranscribed_harness,
+)
 from verifiers import (
     AnswerFileVerifier,
     Verdict,
@@ -124,6 +132,11 @@ def run_gate(proposals: list[dict], items: tuple[Item, ...], turns: dict[str, Tu
             row["reason"] = verdict.reason or f"verifier answered {verdict.answer}"
     rows = [row for _, row, _ in prepared]
     attested = turns is None
+    if attested and harness in NO_TRANSCRIPT:
+        why = NO_TRANSCRIPT[harness][1]
+        for row in rows:
+            if row["status"] == "attested":
+                row["reason"] = f"no transcript ({why}): the agent's word only"
     return {
         "harness": harness,
         "mode": "attested" if attested else "verified",
@@ -174,7 +187,7 @@ def _write(path: Path, doc: dict) -> None:
 def _session() -> tuple[str | None, Path | None, dict[str, Turn] | None]:
     found = find_transcript(os.environ, Path.home(), Path.cwd())
     if found is None:
-        return None, None, None
+        return untranscribed_harness(os.environ), None, None
     harness, path = found
     return harness, path, {t.id: t for t in load_user_turns(path, harness)}
 
