@@ -178,7 +178,9 @@ Use `--aspect-ratio` to set the output shape. The ratio goes to the API, which s
 
 Choices: `1:1`, `4:3`, `3:4`, `16:9`, `9:16`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9`, and the banner and strip ratios `1:4`, `4:1`, `1:8`, `8:1`.
 
-`pro` does not support `1:4`, `4:1`, `1:8` or `8:1`; the script refuses them before any API call, so switch to `flash` for a banner or strip. With no ratio, an edit keeps the input image's shape and a new image is square.
+`pro` does not support `1:4`, `4:1`, `1:8` or `8:1`; the script refuses them before any API call, so switch to `flash` for a banner or strip. With no ratio, an edit keeps the input image's shape and a new image comes back in whatever shape the model picks: `lite` returned 1408×768, which is none of the ratios above (2026-12-10).
+
+A numeric ratio written in the prompt text also works, although the script does not parse it. On 2026-12-10, `lite` (1:1, 16:9, 9:16, 4:5, 21:9) and `nb3` (16:9, 9:16, 21:9) returned the same pixel size from "…, 16:9 aspect ratio" in the prompt as from the flag, one run each at 1K. A ratio in words does not: "very tall vertical banner" came back 9:16, not 1:4. Still pass `--aspect-ratio`: it is the only route that sends the ratio to the API itself.
 
 ```bash
 uv run ~/.claude/skills/nano-banana-pro-json/scripts/generate_image.py \
