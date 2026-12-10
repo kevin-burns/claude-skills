@@ -184,40 +184,79 @@ work than it should. Fixing those lowers W without touching a pool size. Each ch
 one read-only query that the `pg_read_all_stats` login from the least-privilege section can run.
 
 ```sql
--- Open transactions: an idle one holds its slot, its locks and the vacuum horizon
-SELECT pid, usename, state, now() - xact_start AS xact_age
+-- Backends holding a snapshot or a transaction id, oldest first: each one stops vacuum
+SELECT pid, datname, application_name, state,
+       age(backend_xmin) AS xmin_age,
+       age(backend_xid) AS xid_age,
+       now() - xact_start AS xact_time
   FROM pg_stat_activity
- WHERE xact_start IS NOT NULL
- ORDER BY xact_start
+ WHERE backend_type = 'client backend'
+   AND (backend_xmin IS NOT NULL OR backend_xid IS NOT NULL)
+ ORDER BY greatest(age(backend_xmin), age(backend_xid)) DESC
  LIMIT 10;
 
--- Dead rows, bulk deletes, and how many updates were HOT (heap-only, no index writes)
-SELECT relname, n_live_tup, n_dead_tup, n_tup_upd, n_tup_hot_upd, n_tup_del, last_autovacuum
+-- HOT ratio: how many updates skipped the indexes
+SELECT relname, n_tup_upd, n_tup_hot_upd,
+       n_tup_newpage_upd, -- PG 16+ only, omit on older versions
+       n_dead_tup
+  FROM pg_stat_user_tables
+ WHERE n_tup_upd > 0
+ ORDER BY n_tup_upd DESC
+ LIMIT 10;
+
+-- Dead rows by table
+SELECT relname, n_dead_tup, n_live_tup, n_tup_del, last_autovacuum
   FROM pg_stat_user_tables
  ORDER BY n_dead_tup DESC
  LIMIT 10;
 
--- Indexes never scanned since the last stats reset; every write still pays for them
-SELECT relname, indexrelname, idx_scan, pg_relation_size(indexrelid) AS bytes
-  FROM pg_stat_user_indexes
- WHERE idx_scan = 0
- ORDER BY bytes DESC
+-- Indexes with no scans since the stats reset, largest first; unique and primary keys left out
+SELECT s.relname, s.indexrelname, s.idx_scan,
+       s.last_idx_scan, -- PG 16+ only, omit on older versions
+       pg_relation_size(s.indexrelid) AS bytes
+  FROM pg_stat_user_indexes s
+  JOIN pg_index i USING (indexrelid)
+ WHERE s.idx_scan = 0
+   AND NOT i.indisunique
+   AND NOT i.indisprimary
+ ORDER BY pg_relation_size(s.indexrelid) DESC
  LIMIT 10;
+```
+
+If the `pg_stat_statements` extension is installed, this finds the statement behind a
+write-ahead-log spike, such as a nightly retention job:
+
+```sql
+-- Statements that wrote the most WAL
+SELECT queryid, calls, rows, wal_bytes, total_exec_time
+  FROM pg_stat_statements
+ ORDER BY wal_bytes DESC
+ LIMIT 5;
 ```
 
 How to read them:
 
-- **An `idle in transaction` row with a large `xact_age`** is the cheapest find: fix the code
-  path that keeps the transaction open (often an external API call inside it), and set the
-  timeout in step 5 above.
-- **A table where `n_tup_hot_upd` is a small share of `n_tup_upd`** rewrites its index entries
-  on every update. Either an index covers a column that every update changes, or the page has
-  no free space (default `fillfactor` 100). A table where the same rows are updated over and
-  over (counters, appended JSONB) also bloats; facts that accumulate belong in their own table.
-- **High `n_tup_del` with high `n_dead_tup`** points at bulk `DELETE` for retention.
-  Partitioning and dropping a partition avoids the dead rows.
-- **An unused index** is a candidate, not a verdict: the count starts at the last stats reset,
-  and a unique or primary-key index enforces a constraint even when no query scans it.
+- **A large `xmin_age` or `xid_age`** is a backend that holds the vacuum horizon. It can be an
+  `idle in transaction` session, and it can also be a long report or a `pg_dump`: a read-only
+  query holds a snapshot too. Fix the code path that keeps the transaction open (often an
+  external API call inside it), and set the timeout in step 5 above. If no backend explains
+  it, look at `pg_replication_slots` (a slot that nobody consumes) and `pg_prepared_xacts`
+  (a prepared transaction that nobody finished). These hold the horizon the same way.
+- **`n_tup_hot_upd` under half of `n_tup_upd`** means most updates write index entries.
+  Either an index covers a column that the updates change, or the page has no free space
+  (default `fillfactor` 100). On PG 16+, a high `n_tup_newpage_upd` points at the full page.
+  The counters are cumulative: compare two samples taken some time apart, not one reading.
+  A table where the same rows are updated over and over (counters, appended JSONB) also
+  bloats; facts that accumulate belong in their own table.
+- **`n_dead_tup` above a fifth of `n_live_tup`, with a `last_autovacuum` hours old**, is a
+  table that vacuum is not keeping up with. With a high `n_tup_del` it points at bulk
+  `DELETE` for retention. Partitioning and dropping a partition avoids the dead rows; until
+  then, delete in bounded batches and commit each one.
+- **An unused index** is a candidate, not a verdict. The count starts at the last stats reset
+  (`stats_reset` in `pg_stat_database`), so a short window proves nothing. Each replica counts
+  its own scans: check every node before you drop it.
+- **One statement with `wal_bytes` over 1 GB and `rows` in the millions** is the spike. Every
+  replica replays that WAL.
 
 The fixes are schema and query work, which this skill does not do. Hand them to a Postgres
 best-practices skill if one is installed:
@@ -229,7 +268,10 @@ best-practices skill if one is installed:
 
 These checks follow the argument of Neon's
 [Postgres mistakes we all still make](https://neon.com/blog/postgres-mistakes-we-all-still-make):
-each mistake ends as a connection held for longer.
+each mistake ends as a connection held for longer. The queries and thresholds are adapted from
+Scott Mead's talk of the same name
+([slides](https://pgcraftsman.github.io/talks/the-postgres-mistakes-we-all-still-make/deck/public/slides-postable.html),
+CC BY 4.0; SQL under the PostgreSQL License).
 
 ## What this skill does not do
 

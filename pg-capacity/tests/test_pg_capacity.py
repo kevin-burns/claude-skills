@@ -316,7 +316,7 @@ def test_w_diagnostics_are_read_only_selects():
     assert blocks, "the diagnostics section lost its SQL"
     body = "\n".join(line for line in "\n".join(blocks).splitlines() if not line.strip().startswith("--"))
     statements = [s.strip() for s in body.split(";") if s.strip()]
-    assert len(statements) == 3
+    assert len(statements) == 5
     for stmt in statements:
         assert stmt.upper().startswith("SELECT"), stmt
         writes = r"\b(INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|GRANT|SET|VACUUM|TRUNCATE)\b"
