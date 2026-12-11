@@ -11,6 +11,19 @@ Dates are the date the work landed on `main`.
 
 ---
 
+## 2026-12-11
+
+### Added — `excalidraw-diagram` binds arrows to the shapes they connect
+
+Before this, the skill drew arrows as free lines near their boxes, so in Excalidraw moving a box left
+its arrows behind. `references/scripts/bind_arrows.py` now writes the bindings both ways (arrow and
+shapes), places each end exactly on a shape edge, and creates the arrow when it is missing. Use it
+whenever a diagram has arrows between boxes, icons or zones; `--check` lists any arrow end that is
+unbound or points to a missing shape, so it can be run before delivering a diagram.
+
+It does not lay shapes out or choose routes: straight arrows need the shapes' centres lined up
+first, and elbows are given as waypoints. It does not move arrow text labels either.
+
 ## 2026-11-14
 
 ### Fixed — `spec-to-tickets` reads PRD headings in singular or plural
