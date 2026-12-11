@@ -331,6 +331,20 @@ For cloud/infra architecture diagrams that use real service icons (AWS, Azure, G
 
 ---
 
+## Binding arrows to shapes
+
+A hand-written arrow is only a line that ends near two boxes: move a box in Excalidraw and the arrow stays behind. Bind every arrow that connects two shapes. `references/scripts/bind_arrows.py` sets `startBinding` / `endBinding`, lists the arrow in both shapes' `boundElements`, and puts each end exactly on the shape edge. It creates the arrow when it does not exist yet.
+
+```bash
+cd references
+uv run python scripts/bind_arrows.py <file.excalidraw> --spec '[
+  {"arrow":"a_waf_pe","from":"waf","from_side":"r","to":"pe","to_side":"l"},
+  {"arrow":"a_vpn_dc","from":"vpn","from_side":"b","to":"dc_zone","to_side":"l","from_at":445,"to_at":900,"via":[[445,900]]}]'
+uv run python scripts/bind_arrows.py <file.excalidraw> --check   # lists every unbound arrow end
+```
+
+Sides are `l r t b`; `from_at` / `to_at` pick the point along the edge (y for `l`/`r`, x for `t`/`b`; default the centre) and `via` adds elbow waypoints. For straight arrows, line the shapes' centres up first. Re-run the script after moving or resizing a shape, since edge centres move with it. Run `--check` before the render loop ends.
+
 ## Render & Validate (MANDATORY)
 
 You cannot judge a diagram from JSON alone. After generating or editing the Excalidraw JSON, you MUST render it to PNG, view the image, and fix what you see — in a loop until it's right. This is a core part of the workflow, not a final check.
@@ -437,5 +451,6 @@ uv run playwright install chromium
 23. **No overlapping elements**: Shapes and text don't overlap unintentionally
 24. **Even spacing**: Similar elements have consistent spacing
 25. **Arrows land correctly**: Arrows connect to intended elements without crossing others
+    - **Arrows bound**: `bind_arrows.py --check` reports no unbound arrow end
 26. **Readable at export size**: Text is legible in the rendered PNG
 27. **Balanced composition**: No large empty voids or overcrowded regions
