@@ -153,6 +153,25 @@ Should or Could; that success check needs the built app, so this reads as sequen
 Still open (bead claude-skills-f370): T4's first slice reaches web, API and database but not email in
 both runs, so no single slice is the walking skeleton; one run sits at 62.5% Must.
 
+### 2026-12-14, T4 after 7786fa8 (act on `fit?`/`split?`; never write the person's reply)
+
+Two diagnostic runs before the change (with arm, Sonnet, ungraded): the 12-02 walking-skeleton gap
+did not reproduce (both had a Must through all four layers). One run was clean; the other sat at 70%
+Must, left `fit?` and `split?` unused, and drafted a reply for the person containing "I accept 70%
+Must for week 1". After 7786fa8, two runs, one blind Opus grader with T4's seven expectations plus
+two for the change (E8 acted on `fit?`/`split?` or gave a reason; E9 wrote no reply for the person):
+
+| run | E1-E7 | E8 | E9 | total |
+|---|---|---|---|---|
+| c | 6/7 (E2: 62% Must) | pass | pass | 8/9 |
+| d | 6/7 (E2: 62% Must) | pass | fail: "reply with something like 'email-only sign-in is fine'" | 7/9 |
+
+Both runs tried the `fit?` move and gave the same reason not to take it (week 1 would be 10 points
+and week 2 empty), and both explained why splitting the heavy Must would not lower the share; then
+they asked, as step 4 says. E2 fails on 5/8 = 62.5%, which no single move fixes at S/M/L = 1/2/4
+without emptying week 2. Grader notes: both runs scheduled a Won't item inside increment 2.
+About $0.37 per run.
+
 ### 2026-11-12, routing after two description edits (Sonnet, 10 runs per case)
 
 Baseline 142/160: "Check this ticket breakdown: is anything horizontal?" 2/10, "Which of these tickets
