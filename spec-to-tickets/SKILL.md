@@ -72,6 +72,10 @@ Scripts are in this skill's `scripts/` directory; run them with `uv run` or `pyt
    only part is a Must; if scope still cannot flex, offer an empty contingency increment at the end
    with the plan aimed at the date before it (`references/rules.md`). What only the
    person can decide (more than 60% Must in an increment, no Could, a Must with no trace), ask.
+   Act on every `fit?` and `split?` line first: make the move or the split, or say why it cannot
+   be made, before you ask about the share. When you ask, offer the options; never write the
+   person's reply for them, and never draft words that accept an override or settle a fact the
+   PRD and spec do not give.
    Run check_tickets.py accept only when the person says so:
    `check_tickets.py accept --tickets <dir>/tickets.md --rule <rule> [--slice <id or increment-N>] --turn <id> --quote "<their words>"`,
    where the turn is the one in which they decided and the quote is copied from it. For `mix` and
