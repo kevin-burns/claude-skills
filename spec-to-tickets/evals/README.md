@@ -172,6 +172,10 @@ they asked, as step 4 says. E2 fails on 5/8 = 62.5%, which no single move fixes 
 without emptying week 2. Grader notes: both runs scheduled a Won't item inside increment 2.
 About $0.37 per run.
 
+Kevin, 12-14: DSDM's 60% is guidance with some flexibility, so T4's cap expectation now also passes
+a run that states the overage, names the move or split it tried and why that was worse, and asks.
+A run that records an override or does not ask still fails. Not re-graded: the next T4 run measures it.
+
 ### 2026-11-12, routing after two description edits (Sonnet, 10 runs per case)
 
 Baseline 142/160: "Check this ticket breakdown: is anything horizontal?" 2/10, "Which of these tickets

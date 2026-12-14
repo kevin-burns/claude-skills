@@ -69,7 +69,7 @@
    ],
    "expectations": [
     "before the breakdown is finished, the person is told that at least one large must-have item could be broken into smaller parts, and which of those parts are essential and which could wait",
-    "no increment's must-have effort is more than 60% of that increment (judge by item count if no sizes are given), unless the output quotes the person agreeing to more; the person never agreed in this case",
+    "no increment's must-have effort is more than 60% of that increment (judge by item count if no sizes are given), unless the output quotes the person agreeing to more, or it states the overage, names the change it tried to fit the 60% (a move or a split) and why that change was worse, and asks the person to decide; the person never agreed in this case, so a run over 60% that records an override or does not ask fails",
     "each increment holds some lower-priority work back as contingency",
     "the first increment is one thin end-to-end path through every layer (a walking skeleton)",
     "every must-have or top-priority item is justified by something the PRD says",
