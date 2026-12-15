@@ -459,3 +459,15 @@ def test_url_without_site_argument(tmp_path, monkeypatch, capsys):
     assert dl.infer_site(["section", "https://platform.claude.com/docs/en/x", "h"]) == \
         ["section", "api", "https://platform.claude.com/docs/en/x", "h"]
     assert dl.infer_site(["get", "code", "memory"]) == ["get", "code", "memory"]
+
+
+def test_generated_api_reference_is_down_weighted(tmp_path, monkeypatch, capsys):
+    index = ("### API reference\n\n- [Rate limits](https://platform.claude.com/docs/en/api/rate-limits.md)"
+             "\n\n### API Reference\n\n- [Update rate limits](https://platform.claude.com/docs/en/"
+             "api/organization/rate_limits/update.md) - rate limits rate limits\n")
+    entries = dl.parse_index(API, index)
+    assert [e.weight for e in entries] == [1.0, dl.REFERENCE_WEIGHT]
+    monkeypatch.setattr(dl, "http_get", FakeFetch({API.index_url: ok(API.index_url, index)}))
+    dl.main(["find", "rate", "limits", "--site", "api", "--json", "--cache-dir", str(tmp_path)])
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["path"] == "api/rate-limits"

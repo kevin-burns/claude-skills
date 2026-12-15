@@ -73,7 +73,9 @@ docslook section code agent-sdk/permissions "Allow and deny rules"
 
 `find --deep N` fetches the top N pages **plus a fixed set of Claude Code hub pages**
 (`memory`, `settings`, `permissions`, `mcp`, `headless`, `cli-reference`, `hooks`,
-`sub-agents`, `skills` and a few more) and ranks all their sections in one step. Use it when
+`sub-agents`, `skills` and a few more) and of the Claude API (`api/rate-limits`, `api/errors`,
+prompt caching, refusals, stop reasons, compaction, batches, data retention, models) and
+ranks all their sections in one step. Generated endpoint reference pages rank lower. Use it when
 the fact may be filed under a page title you would not guess: `.claude/rules` is documented
 in `memory`, not under "rules". It prints the pages it searched on stderr; a page not in that
 list was not searched. `diff <site>

@@ -57,6 +57,8 @@ Copies are saved per day under `~/.cache/docs-lookup` (or `--cache-dir`,
   unrelated title is reached only through `--deep`, which also searches a fixed list of Claude
   Code hub pages. Measured on 2026-12-15 against seven queries with known answers (from the
   certprep reviews): 4 put the right page in the top 3 before the hubs were added, 7 after.
+  Same day, five API queries: 3 of 5 before API hubs and down-weighting the ~720 generated
+  endpoint pages (`api/beta/...`, `api/organization/...`), 5 of 5 after.
   The hub list is hand-kept; a hub missing from the day's index is reported, not dropped.
 - English pages on the two sites only. `llms-full.txt` (about 72 MB) is deliberately unused.
 

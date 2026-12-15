@@ -62,8 +62,21 @@ HUBS = {
     "code": ("memory", "settings", "settings-reference", "permissions", "permission-modes",
              "mcp", "headless", "cli-reference", "hooks", "sub-agents", "skills",
              "agent-sdk/permissions"),
-    "api": (),
+    "api": ("api/rate-limits", "api/errors", "build-with-claude/prompt-caching",
+            "build-with-claude/refusals-and-fallback", "build-with-claude/handling-stop-reasons",
+            "build-with-claude/compaction", "build-with-claude/compaction-on-demand",
+            "build-with-claude/compaction-threshold", "build-with-claude/context-editing",
+            "build-with-claude/batch-processing", "manage-claude/api-and-data-retention",
+            "models/overview"),
 }
+
+# The platform index files about 720 generated endpoint pages (api/beta/..., api/organization/...)
+# under the heading "API Reference"; the dozen hand-written guides sit under "API reference",
+# lower-case r. The endpoint pages match words like "rate_limits" or "deny" but describe
+# schemas, not behaviour, so they rank at REFERENCE_WEIGHT. If the heading is renamed this
+# stops matching and they simply rank at full weight again: noisier, never hidden.
+REFERENCE_GROUP = "API Reference"
+REFERENCE_WEIGHT = 0.3
 SITE_ALIASES = {"api": "api", "platform": "api", "code": "code", "cc": "code",
                 "claude-code": "code"}
 
@@ -491,8 +504,12 @@ def section_tokens(sec: Section) -> list[str]:
     return tokens(head) * 3 + tokens(sec.trail()) + tokens(sec.own_text())
 
 
-def rank_sections(query: str, secs: list[Section], limit: int) -> list[tuple[float, Section]]:
+def rank_sections(query: str, secs: list[Section], limit: int,
+                  weights: dict[tuple[str, str], float] | None = None) -> list[tuple[float, Section]]:
     scores = bm25(query, [section_tokens(s) for s in secs])
+    if weights:
+        scores = [sc * weights.get((s.page.site.key, s.page.path), 1.0)
+                  for sc, s in zip(scores, secs, strict=True)]
     ranked = sorted(zip(scores, secs, strict=True), key=lambda p: -p[0])
     return [(score, s) for score, s in ranked if score > 0][:limit]
 
@@ -509,6 +526,10 @@ class Entry:
     title: str
     description: str
     group: str
+
+    @property
+    def weight(self) -> float:
+        return REFERENCE_WEIGHT if self.group == REFERENCE_GROUP else 1.0
 
 
 ENTRY = re.compile(r"^\s*-\s*\[(?P<title>[^\]]+)\]\((?P<url>https?://[^)\s]+)\)"
@@ -671,7 +692,9 @@ def cmd_find(docs: Docs, args) -> int:
     entries = [e for s in sites for e in docs.index(s)]
     docs_tokens = [tokens(e.title) * 3 + tokens(e.description) + tokens(e.path.replace("/", " "))
                    + tokens(e.group) for e in entries]
-    ranked = [(sc, e) for sc, e in sorted(zip(bm25(" ".join(args.words), docs_tokens), entries, strict=True),
+    scores = [sc * e.weight for sc, e in
+              zip(bm25(" ".join(args.words), docs_tokens), entries, strict=True)]
+    ranked = [(sc, e) for sc, e in sorted(zip(scores, entries, strict=True),
                                           key=lambda p: -p[0]) if sc > 0][: args.limit]
     if not ranked:
         print(f"no index entry matches {' '.join(args.words)!r}; try other words "
@@ -690,7 +713,8 @@ def cmd_find(docs: Docs, args) -> int:
     if args.deep:
         pages = deep_pages(docs, sites, entries, [e for _, e in ranked[: args.deep]])
         secs = [s for p in pages for s in sections(p)]
-        top = rank_sections(" ".join(args.words), secs, args.limit)
+        weights = {(e.site.key, e.path): e.weight for e in entries if e.weight != 1.0}
+        top = rank_sections(" ".join(args.words), secs, args.limit, weights)
         emit([citation(s, score=sc) for sc, s in top], args.json)
     return 0
 
