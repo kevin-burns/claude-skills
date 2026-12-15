@@ -60,6 +60,24 @@ def test_flags_new_ignore_config(tmp_path):
     assert [f.path for f in found] == ["pyproject.toml"]
 
 
+def test_config_comment_about_ignores_is_not_a_suppression(tmp_path):
+    """A comment explaining why there is NO ignore list must not block the commit
+    (false positive found in staxdocs, 2026-12-15)."""
+    repo = repo_with(tmp_path, {
+        "ruff.toml": "# No per-file-ignores: the no-new-suppressions hook refuses them\n"
+                     "line-length = 100\n",
+        "setup.cfg": "[flake8]\n; extend-ignore is not used here\nmax-line-length = 100\n",
+    })
+    assert nns.added_suppressions(repo) == []
+
+
+def test_config_key_with_trailing_comment_is_still_caught(tmp_path):
+    repo = repo_with(tmp_path, {
+        "ruff.toml": '[lint]\nextend-ignore = ["E501"]  # why\n',
+    })
+    assert nns.main(["--repo", str(repo)]) == 1
+
+
 def test_main_exit_codes(tmp_path, capsys):
     clean = repo_with(tmp_path / "clean", {"e.py": "y = 2\n"})
     assert nns.main(["--repo", str(clean)]) == 0

@@ -24,6 +24,12 @@ INLINE = re.compile(r"#\s*(noqa|nosec)\b|//\s*nolint\b|#\s*type:\s*ignore\b", re
 CONFIG = re.compile(r"per-file-ignores|extend-ignore|^\s*ignore\s*=|^\s*skips\s*=", re.IGNORECASE)
 
 
+def _config_code(line: str) -> str:
+    """The part of a config line before its comment. A comment saying why there is no
+    ignore list is prose, not a suppression; a key is always left of its own comment."""
+    return re.split(r"\s*[#;]", line, maxsplit=1)[0]
+
+
 @dataclass(frozen=True)
 class Finding:
     path: str
@@ -69,7 +75,7 @@ def added_suppressions(repo: str = ".") -> list[Finding]:
                 hit = comments[path] is None or lineno in comments[path]
             else:
                 hit = (path.endswith(CODE_SUFFIXES) and bool(INLINE.search(text))) or (
-                    name in CONFIG_NAMES and bool(CONFIG.search(text)))
+                    name in CONFIG_NAMES and bool(CONFIG.search(_config_code(text))))
             if hit:
                 found.append(Finding(path, lineno, text.strip()))
             lineno += 1
