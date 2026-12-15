@@ -92,6 +92,7 @@ haiku), `--verbose` to stream the trace, `--max-cost-usd` for a hard ceiling.
 | `writing-fork-neutral` | `clear-and-human` | reference prose, not persuasion |
 | `writing-fork-persuasive` | `hook-and-human` | `clear-and-human`'s description also lists "LinkedIn post" |
 | `docs-fork-library` | `c7search` | one API question, not a fact worth pinning |
+| `docs-fork-claude` | `docs-lookup` | a Claude SDK question also matches `c7search`'s "any library, framework or API" |
 | `docs-fork-convert` | `markdown-converter` | local files, not a web source to snapshot |
 | `iac-fork-registry` | `terraform-registry` | "not writing config yet" rules out `terragrunt-skill` |
 | `iac-fork-tofu` | `tofu-registry` | same question as `iac-fork-registry`; only "OpenTofu" separates the two registry skills |

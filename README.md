@@ -2,7 +2,7 @@
 
 ![claude-skills banner](images/banner.webp)
 
-Thirty-four [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
+Thirty-five [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
 kept public so they can be versioned and shared. A skill is a directory with a `SKILL.md`;
 some bundle scripts, evals or reference files. A **subagent** is a different thing: a separate
 assistant, with its own tools and model, that the main session hands a self-contained job to
@@ -33,8 +33,8 @@ Three ways in. Pick by whether you want **all of them or one**, and **a snapshot
 
 | | you get | updates |
 |---|---|---|
-| **Claude Code plugin** | all 34 skills + 9 subagents | `/plugin marketplace update`, deliberate |
-| **Codex plugin** | all 34 skills | `codex plugin marketplace update`, deliberate |
+| **Claude Code plugin** | all 35 skills + 9 subagents | `/plugin marketplace update`, deliberate |
+| **Codex plugin** | all 35 skills | `codex plugin marketplace update`, deliberate |
 | **Symlink** | whichever you pick | instant — it is a live link to this repo |
 
 ### Claude Code — the whole set
@@ -67,7 +67,7 @@ ln -s "$(pwd)/agents/fact-verifier.md" ~/.claude/agents/fact-verifier.md
 
 Symlinking keeps this repo the single source of truth — edits here are picked up immediately.
 Take this path if you're editing the skills as well as using them, or if you want two of them
-rather than thirty-four.
+rather than thirty-five.
 
 [OpenCode](https://opencode.ai/docs/skills/) needs no separate step: it already scans
 `~/.claude/skills/` and `~/.agents/skills/`, so a symlink made for either of the others is
@@ -100,7 +100,7 @@ instead.
 - **It copies.** A plugin install is a snapshot in the harness's cache, not a live link.
   Editing this repo afterwards changes nothing until you update.
 - **It costs context.** Every skill's description loads in every session so the model can
-  decide when to reach for one — about **6.1k tokens always-on** for the full set, before any
+  decide when to reach for one — about **6.3k tokens always-on** for the full set, before any
   skill fires. `claude plugin details claude-skills` prints the per-skill breakdown. If you
   want two or three of these, symlink those instead.
 
@@ -108,7 +108,7 @@ instead.
 
 Three of these skills also live in a repo of their own, published from here on every merge.
 The reason is audience: someone looking for a Ghost publishing tool or a Terragrunt reference
-is not going to find it inside one person's collection of thirty-four skills, and the competing
+is not going to find it inside one person's collection of thirty-five skills, and the competing
 tools for both are standalone. Each mirror is a working plugin in its own right.
 
 | skill | repo | who it is for |
@@ -197,6 +197,7 @@ Day-to-day development: reviewing, tracking, and looking things up.
 | [dev-fleet](./dev-fleet) | Orchestration playbook driving the agent fleet through build → verify → review → commit | — |
 | [ux-audit](./ux-audit) | Heuristic usability + accessibility audit of rendered web pages (Nielsen + WCAG 2.2) | a browser driver — [agent-browser](https://github.com/kevin-burns/agent-browser) or `playwright-cli`; without one it degrades to a flagged static-HTML audit |
 | [c7search](./c7search) | Fetch up-to-date library docs via the `c7search` CLI | [Context7](https://context7.com) API |
+| [docs-lookup](./docs-lookup) | Check a Claude, Claude Code or Agent SDK fact against today's docs: ranked sections, whole-section grep, dated citations, loud 404s | the `llms.txt` indexes and `.md` pages of platform.claude.com and code.claude.com |
 | [use-linearis](./use-linearis) | Drive Linear.app from the CLI — issues, milestones, blocked-by relations, release filtering — plus the Linear↔Ogham dogfooding loop | [linearis](https://github.com/linearis-oss/linearis) CLI |
 
 ### Knowledge and capture
@@ -303,6 +304,7 @@ Several agents ship a deterministic behavioral eval under `agents/<name>/evals/`
 - **cv-and-human** — no tooling for the core CV workflow (review, tailoring, de-slop). The optional red-team's measured ATS lens uses `scripts/ats_adversarial_loop.py` — `uv`/Python 3 (its `selftest` runs without a model backend). The LinkedIn profile mode uses `scripts/li_profile_check.py` and needs `uv`/Python 3.
 - **cv-cover-letter** — none to install. You supply the posting (any source, not just LinkedIn), the CV you are sending, and optionally `evidence-base.md` from `cv-evidence-base`. Uses `clear-and-human` for register where available, and web search to read a posting from a URL — otherwise paste the text. It never invents a metric and never diagnoses the employer; see its [README](./cv-cover-letter/README.md).
 - **cv-evidence-base** — **nothing to install.** `pyproject.toml` declares `dependencies = []`; the only dev dependency is `pytest`, for this repo's own tests. You supply the CV and the material it was compressed from. Pairs with `cv-and-human` and `cv-cover-letter`, which read the evidence base it produces.
+- **docs-lookup** — **nothing to install**: Python 3.11+ standard library (`uv run` or `python3`) and network access to `platform.claude.com` and `code.claude.com`. Dated copies go to `~/.cache/docs-lookup` unless `--cache-dir` or `DOCS_LOOKUP_CACHE` says otherwise.
 - **dev-fleet** — no tooling; it's an orchestration playbook for the agents above.
 - **excalidraw-diagram** — `uv` plus a one-time `uv run playwright install chromium`. Fonts are vendored under `references/vendor/`; the Excalidraw render engine is fetched once on first render from a pinned, sha256-verified GitHub Release (see `references/vendor/bundle.lock.json`), then cached and served locally — so the first render needs network, subsequent renders are offline. No Node needed at render time; Node + npm are needed only to re-vendor and republish a newer Excalidraw version via `references/scripts/vendor.sh`. Optional cloud/architecture icons (AWS/Azure/GCP/K8s) use user-supplied `.excalidrawlib` files ingested by stdlib scripts — no extra tooling; sets aren't bundled (own licenses).
 - **frontier-rounds** — **nothing.** Prose all the way down. Two optional integrations, both degrading cleanly if absent: it reads the `nano` files from `software-design-rules` when a question turns on a design decision, and it can dispatch a sub-agent for read-only environment lookups.
