@@ -11,6 +11,32 @@ Dates are the date the work landed on `main`.
 
 ---
 
+## 2026-12-15
+
+### Added — `docs-lookup`, check a Claude fact against the docs fetched today
+
+For any Claude, Claude API, Claude Code or Agent SDK fact that an answer, a review or a citation
+depends on. Reach for it before stating what a parameter does, what a setting allows or whether a
+tool asks for permission. Both doc sites already serve every page as markdown and publish an
+`llms.txt` index, so this is a standard-library CLI, not an MCP server or a scraper.
+
+`find` ranks both indexes by keyword, and `--deep` also ranks the sections of the top pages plus
+a fixed list of hub pages on each site (fetched four at a time), because a fact is often filed
+under a title nobody would search for: `.claude/rules` is documented in `memory`. `get --grep`
+prints the whole section each match sits in, so the qualifier in the next sentence and the rest of
+a numbered list come with it. Every section carries its title, URL with anchor, section trail,
+retrieval date and the doc links it contains. Redirects are followed, including from
+platform.claude.com to code.claude.com, and cited by their final URL. Each day's copy of a page is
+kept, and `diff` shows what changed since the last one.
+
+**What it won't do:** answer from memory or from an older copy; treat a 404, an HTML page, an empty
+body or a "not found" page as "the docs say nothing" (each exits 2); or present a search with no
+match as an answer (exit 1, with the page outline to read). It does not understand meaning: ranking
+is keyword BM25, so a paraphrase with no shared word still needs a person, or an agent, to read the
+candidate sections. Section anchors are derived from heading text and, on Claude Code pages,
+about 8% differ from the site's ids; the page URL is always right. English pages on the two sites
+only; `llms-full.txt` is deliberately unused.
+
 ## 2026-11-14
 
 ### Fixed — `spec-to-tickets` reads PRD headings in singular or plural
