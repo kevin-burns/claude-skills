@@ -53,6 +53,17 @@ SITES = {
     "code": Site("code", "Claude Code", "code.claude.com",
                  "https://code.claude.com/docs/llms.txt", "/docs/en/"),
 }
+# Pages that hold facts filed under titles nobody would search for: `memory` documents
+# .claude/rules and `paths` frontmatter, `mcp` says what -p loads. `find --deep` always ranks
+# their sections too, because ranking pages by index title alone missed both (certprep,
+# 2026-12-15: 2 of 7 known-answer queries). A hub missing from the day's index is skipped
+# with a warning, so a renamed page shows up instead of silently dropping out.
+HUBS = {
+    "code": ("memory", "settings", "settings-reference", "permissions", "permission-modes",
+             "mcp", "headless", "cli-reference", "hooks", "sub-agents", "skills",
+             "agent-sdk/permissions"),
+    "api": (),
+}
 SITE_ALIASES = {"api": "api", "platform": "api", "code": "code", "cc": "code",
                 "claude-code": "code"}
 
@@ -677,11 +688,38 @@ def cmd_find(docs: Docs, args) -> int:
             desc = f": {e.description}" if e.description else ""
             print(f"{e.site.key:<5} {e.path}  {e.title}{desc}")
     if args.deep:
-        pages = [docs.page(e.site, e.path) for _, e in ranked[: args.deep]]
+        pages = deep_pages(docs, sites, entries, [e for _, e in ranked[: args.deep]])
         secs = [s for p in pages for s in sections(p)]
         top = rank_sections(" ".join(args.words), secs, args.limit)
         emit([citation(s, score=sc) for sc, s in top], args.json)
     return 0
+
+
+def deep_pages(docs: Docs, sites: list[Site], entries: list[Entry], top: list[Entry]) -> list[Page]:
+    """The top index hits plus each site's hub pages, fetched. Says on stderr what was searched,
+    because a ranked answer is only as good as the pages it was ranked over."""
+    listed = {(e.site.key, e.path) for e in entries}
+    wanted = [(e.site, e.path) for e in top]
+    for site in sites:
+        for hub in HUBS[site.key]:
+            if (site.key, hub) not in listed:
+                print(f"warning: hub page {site.key}/{hub} is not in today's index; skipped "
+                      f"(renamed? update HUBS)", file=sys.stderr)
+            elif (site, hub) not in wanted:
+                wanted.append((site, hub))
+    pages, failed = [], []
+    for site, path in wanted:
+        try:
+            pages.append(docs.page(site, path))
+        except LookupError_ as e:
+            failed.append(f"{site.key}/{path}: {e}")
+    for line in failed:
+        print(f"warning: not searched: {line}", file=sys.stderr)
+    if not pages:
+        raise LookupError_("no candidate page could be fetched")
+    print(f"searched {len(pages)} pages: " + " ".join(f"{p.site.key}/{p.path}" for p in pages),
+          file=sys.stderr)
+    return pages
 
 
 def cmd_get(docs: Docs, args) -> int:
@@ -786,8 +824,24 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+PAGE_COMMANDS = ("get", "section", "search", "diff")
+
+
+def infer_site(argv: list[str]) -> list[str]:
+    """`get https://code.claude.com/docs/en/memory.md` works without the site: the URL names it."""
+    for i, arg in enumerate(argv):
+        if arg in PAGE_COMMANDS:
+            nxt = argv[i + 1] if i + 1 < len(argv) else ""
+            if nxt.startswith(("http://", "https://")):
+                found = site_for_host(urllib.parse.urlsplit(nxt).netloc)
+                if found:
+                    return argv[: i + 1] + [found.key] + argv[i + 1:]
+            break
+    return argv
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    args = build_parser().parse_args(infer_site(list(sys.argv[1:] if argv is None else argv)))
     docs = Docs(Cache(args.cache_dir or default_cache_dir()), refresh=args.refresh)
     try:
         return args.run(docs, args)

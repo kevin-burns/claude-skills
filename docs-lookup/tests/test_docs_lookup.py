@@ -419,3 +419,43 @@ def test_http_get_stops_redirect_loops(monkeypatch):
     monkeypatch.setattr(dl, "_connection", FakeConnection)
     with pytest.raises(dl.LookupError_, match="redirects"):
         dl.http_get("https://code.claude.com/docs/en/a.md")
+
+
+# --- find --deep reaches hub pages; a URL names its own site ----------------
+
+def test_deep_includes_hubs_and_warns_on_missing(tmp_path, monkeypatch, capsys):
+    index = CODE_INDEX + "- [Memory](https://code.claude.com/docs/en/memory.md): How memory works.\n"
+    memory = "# Memory\n\n## Path-specific rules\n\nRules in .claude/rules take a `paths` key.\n"
+    routes = {CODE.index_url: ok(CODE.index_url, index)}
+    for path, body in (("overview", "# Overview\n\nWidget.\n"), ("memory", memory)):
+        url = dl.page_url(CODE, path, md=True)
+        routes[url] = ok(url, body)
+    monkeypatch.setattr(dl, "HUBS", {"code": ("memory", "gone-page"), "api": ()})
+    monkeypatch.setattr(dl, "http_get", FakeFetch(routes))
+    rc = dl.main(["find", "widget", "--site", "code", "--deep", "1", "--json",
+                  "--cache-dir", str(tmp_path)])
+    out, err = capsys.readouterr()
+    assert rc == 0
+    assert "code/memory" in err and "searched 2 pages" in err
+    assert "gone-page is not in today's index" in err
+    rc = dl.main(["find", "widget", "paths", "rules", "--site", "code", "--deep", "1", "--json",
+                  "--cache-dir", str(tmp_path)])
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["url"] == "https://code.claude.com/docs/en/memory#path-specific-rules"
+
+
+def test_hub_list_entries_are_valid_paths():
+    for key, hubs in dl.HUBS.items():
+        for hub in hubs:
+            assert dl.normalise_path(dl.SITES[key], hub) == (dl.SITES[key], hub)
+
+
+def test_url_without_site_argument(tmp_path, monkeypatch, capsys):
+    url = dl.page_url(CODE, "agent-sdk/access", md=True)
+    monkeypatch.setattr(dl, "http_get", FakeFetch({url: ok(url, CODE_PAGE)}))
+    rc = dl.main(["get", "https://code.claude.com/docs/en/agent-sdk/access.md", "--grep",
+                  "checked first", "--cache-dir", str(tmp_path)])
+    assert rc == 0 and "How rules are evaluated" in capsys.readouterr().out
+    assert dl.infer_site(["section", "https://platform.claude.com/docs/en/x", "h"]) == \
+        ["section", "api", "https://platform.claude.com/docs/en/x", "h"]
+    assert dl.infer_site(["get", "code", "memory"]) == ["get", "code", "memory"]

@@ -53,6 +53,11 @@ Copies are saved per day under `~/.cache/docs-lookup` (or `--cache-dir`,
   spread over several lines; it cannot match a paraphrase with no shared word. Measured on
   2026-12-15: for "subagent approval allowedTools" on `agent-sdk/permissions`, the section
   that settles the question ("Allow and deny rules") ranked second of three.
+- `find` ranks pages by their index title and description, so a fact filed under an
+  unrelated title is reached only through `--deep`, which also searches a fixed list of Claude
+  Code hub pages. Measured on 2026-12-15 against seven queries with known answers (from the
+  certprep reviews): 4 put the right page in the top 3 before the hubs were added, 7 after.
+  The hub list is hand-kept; a hub missing from the day's index is reported, not dropped.
 - English pages on the two sites only. `llms-full.txt` (about 72 MB) is deliberately unused.
 
 ## Alternatives looked at

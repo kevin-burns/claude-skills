@@ -71,13 +71,19 @@ docslook get code agent-sdk/permissions --grep 'disallowed_?tools'
 docslook section code agent-sdk/permissions "Allow and deny rules"
 ```
 
-`find --deep N` fetches the top N pages and ranks their sections in one step. `diff <site>
+`find --deep N` fetches the top N pages **plus a fixed set of Claude Code hub pages**
+(`memory`, `settings`, `permissions`, `mcp`, `headless`, `cli-reference`, `hooks`,
+`sub-agents`, `skills` and a few more) and ranks all their sections in one step. Use it when
+the fact may be filed under a page title you would not guess: `.claude/rules` is documented
+in `memory`, not under "rules". It prints the pages it searched on stderr; a page not in that
+list was not searched. `diff <site>
 <path>` compares today's copy with the last saved one, to see what changed since a fact was
 recorded. `--json` on every command gives `title`, `url`, `section`, `retrieved`, `links` and
 `text` per section. `--refresh` refetches a page already fetched today.
 
 A path may be given as `agent-sdk/permissions`, `/docs/en/agent-sdk/permissions.md` or the
-full URL (the URL also picks the site).
+full URL. With a full URL the site argument can be left out:
+`docslook get https://code.claude.com/docs/en/memory.md --grep paths`.
 
 ## Reading the output
 
@@ -102,6 +108,10 @@ link: ...
 - `section:` names the ancestors too (`Tool-specific permission rules > Bash`).
 - `link:` lines are doc pages the section points to. When the answer continues there, fetch
   it: `docslook get code permissions --grep …` or `section` with the anchor.
+- **Read the heading critically.** A section's heading is where the page put the text, not
+  a label for every fact in it: the API rate-limits page states how OTPM treats `max_tokens`
+  under "Cache-aware ITPM". Cite the heading the tool reports, and quote the sentence, so the
+  reader is not misled by the heading alone.
 - `redirected_from:` means the path you asked for has moved. **Cite the `url`, not the old
   path.**
 
