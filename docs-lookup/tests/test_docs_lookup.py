@@ -1,5 +1,6 @@
 """Offline tests for docs_lookup.py. Fixtures are written in each site's shape; no doc text
 is copied from either site."""
+import email.message
 import importlib.util
 import io
 import json
@@ -178,7 +179,7 @@ def test_index_cached_for_the_day(docs):
     (dl.Fetched("u", "u", 200, "text/html", "<p>hi</p>"), "HTML"),
     (dl.Fetched("u", "u", 200, "text/markdown", "<!DOCTYPE html><html>"), "HTML"),
     (dl.Fetched("u", "u", 200, "text/markdown", "  \n "), "empty"),
-    (dl.Fetched("u", "u", 200, "text/markdown", "> idx\n\n# Page Not Found\n\nGone."), "Not Found"),
+    (dl.Fetched("u", "u", 200, "text/markdown", "> idx\n\n# Page Not Found\n\nGone."), "not found"),
 ])
 def test_check_markdown_fails_loudly(fetched, match):
     with pytest.raises(dl.LookupError_, match=match):
@@ -311,12 +312,13 @@ def test_redirect_reported_and_cached_under_final_path(docs):
     new = dl.page_url(API, "manage/data-retention", md=True)
     d = docs({old: ok(old, API_PAGE, final=new)})
     page = d.page(API, "build/zdr")
-    assert page.path == "manage/data-retention" and page.redirected_from == "build/zdr"
+    assert page.path == "manage/data-retention"
+    assert page.redirected_from == "https://platform.claude.com/docs/en/build/zdr"
     record = dl.citation(dl.sections(page)[1])
     assert record["url"].startswith("https://platform.claude.com/docs/en/manage/data-retention#")
     assert record["redirected_from"].endswith("/build/zdr")
     again = d.page(API, "build/zdr")              # same day: served from cache via the map
-    assert again.redirected_from == "build/zdr" and d.fetch.calls == [old]
+    assert again.redirected_from == page.redirected_from and d.fetch.calls == [old]
 
 
 def test_page_cached_for_the_day_and_refresh_refetches(tmp_path):
@@ -367,8 +369,12 @@ def test_no_hit_under_json_keeps_stdout_parseable(tmp_path, monkeypatch, capsys)
 
 
 class FakeResponse:
-    def __init__(self, status, body="", headers=None):
-        self.status, self._body, self._headers = status, body.encode(), headers or {}
+    def __init__(self, status, body="", headers=None, raw=None):
+        self.status, self._headers = status, headers or {}
+        self._body = raw if raw is not None else body.encode()
+        self.msg = email.message.Message()
+        for key, value in self._headers.items():
+            self.msg[key] = value
 
     def read(self):
         return self._body
@@ -471,3 +477,180 @@ def test_generated_api_reference_is_down_weighted(tmp_path, monkeypatch, capsys)
     dl.main(["find", "rate", "limits", "--site", "api", "--json", "--cache-dir", str(tmp_path)])
     rows = json.loads(capsys.readouterr().out)
     assert rows[0]["path"] == "api/rate-limits"
+
+
+
+# --- review fixes, 2026-12-15 ------------------------------------------------
+
+def test_redirect_to_the_other_doc_host_is_detected(docs):
+    old = dl.page_url(API, "agent-sdk/overview", md=True)
+    new = dl.page_url(CODE, "agent-sdk/overview", md=True)
+    d = docs({old: ok(old, "# Agent SDK\n\n## Install\n\nText.\n", final=new)})
+    page = d.page(API, "agent-sdk/overview")
+    assert page.site.key == "code" and page.url == "https://code.claude.com/docs/en/agent-sdk/overview"
+    assert page.redirected_from == "https://platform.claude.com/docs/en/agent-sdk/overview"
+    again = d.page(API, "agent-sdk/overview")  # same day: the map sends it to the other host
+    assert again.site.key == "code" and d.fetch.calls == [old]
+
+
+def test_corrupt_redirect_map_is_ignored_not_fatal(docs, capsys):
+    url = dl.page_url(CODE, "agent-sdk/access", md=True)
+    d = docs({url: ok(url, CODE_PAGE)})
+    f = d.cache.root / "code" / "_redirects.json"
+    f.parent.mkdir(parents=True)
+    f.write_text('{"half": ')
+    assert d.page(CODE, "agent-sdk/access").title == "Configure access"
+    assert "ignoring unreadable redirect map" in capsys.readouterr().err
+
+
+def test_cache_write_is_atomic_and_keeps_crlf(tmp_path):
+    target = tmp_path / "x" / "2026-12-15.md"
+    dl.Cache.write(target, "# T\r\n\r\nbody\r\n")
+    assert target.read_bytes() == b"# T\r\n\r\nbody\r\n"
+    assert [p.name for p in target.parent.iterdir()] == ["2026-12-15.md"]  # no temp left
+
+
+def test_unexpected_errors_exit_2_not_1(tmp_path, monkeypatch, capsys):
+    url = dl.page_url(CODE, "agent-sdk/access", md=True)
+    monkeypatch.setattr(dl, "http_get", FakeFetch({url: ok(url, CODE_PAGE)}))
+    blocked = tmp_path / "ro"
+    blocked.write_text("a file where the cache directory should be")
+    rc = dl.main(["get", "code", "agent-sdk/access", "--cache-dir", str(blocked)])
+    assert rc == 2 and "error:" in capsys.readouterr().err
+
+
+def test_strict_decode_and_charset(monkeypatch):
+    FakeConnection.script = [FakeResponse(200, headers={"Content-Type": "text/markdown; charset=utf-8"},
+                                          raw=b"caf\xe9")]
+    monkeypatch.setattr(dl, "_connection", FakeConnection)
+    with pytest.raises(dl.LookupError_, match="did not decode"):
+        dl.http_get("https://code.claude.com/docs/en/x.md")
+    FakeConnection.script = [FakeResponse(200, headers={"Content-Type": "text/markdown; charset=latin-1"},
+                                          raw=b"caf\xe9")]
+    assert dl.http_get("https://code.claude.com/docs/en/x.md").body == "café"
+    FakeConnection.script = [FakeResponse(200, headers={"Content-Encoding": "gzip"}, raw=b"\x1f\x8b")]
+    with pytest.raises(dl.LookupError_, match="Content-Encoding"):
+        dl.http_get("https://code.claude.com/docs/en/x.md")
+
+
+@pytest.mark.parametrize("style,heading,anchor", [
+    ("code", "Troubleshoot a setting that doesn't apply", "troubleshoot-a-setting-that-doesn’t-apply"),
+    ("code", "Broken settings in a `-p` run", "broken-settings-in-a-p-run"),
+    ("code", "The `/hooks` menu", "the-/hooks-menu"),
+    ("code", "Exec wrappers and `find` actions", "exec-wrappers-and-find-actions"),
+    ("platform", "Replacing the `max_tokens=1` workaround", "replacing-the-max-tokens-1-workaround"),
+    ("platform", "Legacy zero data retention (Legacy ZDR)", "legacy-zero-data-retention-legacy-zdr"),
+])
+def test_slugify_matches_live_ids(style, heading, anchor):
+    assert dl.slugify(heading, style) == anchor
+
+
+def test_cited_url_percent_encodes_the_anchor_and_section_accepts_either_form():
+    page = dl.parse_page(CODE, "hooks", "# Hooks\n\n## The `/hooks` menu\n\nText.\n", "2026-12-15")
+    sec = dl.find_section(page, "#the-%2Fhooks-menu")
+    assert sec.url == "https://code.claude.com/docs/en/hooks#the-%2Fhooks-menu"
+    assert dl.find_section(page, "the-hooks-menu").heading.text == "The `/hooks` menu"
+
+
+def test_h1_is_not_a_section_that_swallows_the_page():
+    page = dl.parse_page(CODE, "p", "# Title\n\nIntro about lifecycle.\n\n## Later\n\nlifecycle again.\n",
+                         "2026-12-15")
+    found = dl.grep_sections(page, "lifecycle")
+    assert [s.name for s, _ in found] == ["Title", "Later"]
+    assert "Later" not in found[0][0].text()
+
+
+def test_nested_fences_and_closing_hashes():
+    text = ("# Skills\n\n````markdown\n```bash\n# install deps\n```\n````\n\n## Real section\n\n"
+            "## C#\n\n## Done ##\n")
+    page = dl.parse_page(CODE, "skills", text, "2026-12-15")
+    assert [h.text for h in page.headings] == ["Skills", "Real section", "C#", "Done"]
+
+
+def test_find_no_match_under_json_and_bad_counts(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(dl, "http_get", FakeFetch({CODE.index_url: ok(CODE.index_url, CODE_INDEX)}))
+    rc = dl.main(["find", "zzqq", "--site", "code", "--json", "--cache-dir", str(tmp_path)])
+    out, err = capsys.readouterr()
+    assert rc == 1 and json.loads(out) == [] and "no index entry" in err
+    with pytest.raises(SystemExit) as exc:
+        dl.main(["find", "x", "--limit", "0"])
+    assert exc.value.code == 2
+
+
+def test_index_path_traversal_and_image_links_rejected():
+    entries = dl.parse_index(CODE, "- [X](https://code.claude.com/docs/en/../../escape.md): x\n")
+    assert entries == []
+    page = dl.parse_page(API, "p", "## A\n\n![d](/docs/images/a.svg) [g](/docs/en/guide)\n", "2026-12-15")
+    assert dl.doc_links(dl.sections(page)[0]) == ["https://platform.claude.com/docs/en/guide"]
+
+
+def test_infer_site_looks_only_after_the_subcommand():
+    argv = ["find", "diff", "https://code.claude.com/docs/en/x"]
+    assert dl.infer_site(argv) == argv
+    with pytest.raises(dl.LookupError_, match="not one of the doc sites"):
+        dl.infer_site(["get", "https://evil.example/docs/en/x.md"])
+
+
+def test_stem_plurals_in_ies():
+    assert dl.stem("policies") == dl.stem("policy") and dl.stem("denies") == dl.stem("deny")
+
+
+
+# --- red-team fixes, 2026-12-15 ----------------------------------------------
+
+@pytest.mark.parametrize("body", [
+    "# Page not found\n\nGone.", "# 404\n\nThis page could not be found.",
+    "## This page could not be found\n", "---\ntitle: x\n---\n\n   \n",
+    "﻿<!DOCTYPE html><html></html>",
+])
+def test_soft_errors_refused(body):
+    with pytest.raises(dl.LookupError_):
+        dl.check_markdown(dl.Fetched("u", "u", 200, "text/plain", body))
+
+
+def test_a_page_that_discusses_404s_is_not_refused():
+    body = "# Errors\n\n## 404 errors\n\nA 404 means not found.\n"
+    assert dl.check_markdown(dl.Fetched("u", "u", 200, "text/markdown", body)) == body
+
+
+def test_case_variant_path_is_not_served_from_a_case_insensitive_cache(tmp_path):
+    url_ok = dl.page_url(API, "api/rate-limits", md=True)
+    fetch = FakeFetch({url_ok: ok(url_ok, API_PAGE)})
+    d = dl.Docs(dl.Cache(tmp_path), fetch=fetch)
+    d.page(API, "api/rate-limits")
+    with pytest.raises(dl.LookupError_, match="404"):
+        d.page(API, "API/Rate-Limits")  # must ask the site, which 404s, not reuse the copy
+
+
+def test_redirect_off_the_english_docs_is_an_error(docs):
+    old = dl.page_url(API, "old-guide", md=True)
+    d = docs({old: ok(old, "# Ja\n\nText.\n", final="https://platform.claude.com/docs/ja/old-guide.md")})
+    with pytest.raises(dl.LookupError_, match="not a doc page path"):
+        d.page(API, "old-guide")
+
+
+def test_index_drift_is_warned(capsys):
+    entries = dl.parse_index(CODE, CODE_INDEX + "- [Rules](/docs/en/rules.md): relative now\n")
+    assert len(entries) == 3 and "look like entries" in capsys.readouterr().err
+
+
+def test_card_href_links_are_listed():
+    page = dl.parse_page(API, "p", '## Next steps\n\n<Card title="Go" href="/docs/en/guide" />\n',
+                         "2026-12-15")
+    assert dl.doc_links(dl.sections(page)[0]) == ["https://platform.claude.com/docs/en/guide"]
+
+
+def test_find_deep_with_no_matching_section_exits_1(tmp_path, monkeypatch, capsys):
+    url = dl.page_url(CODE, "overview", md=True)
+    monkeypatch.setattr(dl, "HUBS", {"code": (), "api": ()})
+    monkeypatch.setattr(dl, "http_get", FakeFetch({CODE.index_url: ok(CODE.index_url, CODE_INDEX),
+                                                    url: ok(url, "# Overview\n\nNothing relevant.\n")}))
+    rc = dl.main(["find", "widget", "--site", "code", "--deep", "1", "--json", "--cache-dir",
+                  str(tmp_path), "--refresh"])
+    out, err = capsys.readouterr()
+    # "widget" is in the index entry but not on the page
+    assert rc == 1 and json.loads(out) == [] and "NOT evidence" in err
+
+
+def test_slug_dot_rule():
+    assert dl.slugify("CLAUDE.md files", "code") == "claude-md-files"

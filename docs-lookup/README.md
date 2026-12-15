@@ -60,6 +60,9 @@ Copies are saved per day under `~/.cache/docs-lookup` (or `--cache-dir`,
   Same day, five API queries: 3 of 5 before API hubs and down-weighting the ~720 generated
   endpoint pages (`api/beta/...`, `api/organization/...`), 5 of 5 after.
   The hub list is hand-kept; a hub missing from the day's index is reported, not dropped.
+- Section anchors are derived from heading text. On 2026-12-15, 32 of 388 Claude Code headings
+  on five large pages had a different id on the live site (ids set by hand, or headings that
+  render only inside tabs); the platform site matched 15 of 15. The page URL is always right.
 - English pages on the two sites only. `llms-full.txt` (about 72 MB) is deliberately unused.
 
 ## Alternatives looked at

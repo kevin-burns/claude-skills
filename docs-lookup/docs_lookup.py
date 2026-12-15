@@ -29,6 +29,7 @@ import os
 import pathlib
 import re
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -45,13 +46,14 @@ class Site:
     host: str
     index_url: str
     page_prefix: str  # path prefix of an English page on the host, ends with "/"
+    slug_style: str   # how the site turns a heading into its HTML id; see slugify()
 
 
 SITES = {
     "api": Site("api", "Claude API", "platform.claude.com",
-                "https://platform.claude.com/llms.txt", "/docs/en/"),
+                "https://platform.claude.com/llms.txt", "/docs/en/", "platform"),
     "code": Site("code", "Claude Code", "code.claude.com",
-                 "https://code.claude.com/docs/llms.txt", "/docs/en/"),
+                 "https://code.claude.com/docs/llms.txt", "/docs/en/", "code"),
 }
 # Pages that hold facts filed under titles nobody would search for: `memory` documents
 # .claude/rules and `paths` frontmatter, `mcp` says what -p loads. `find --deep` always ranks
@@ -80,7 +82,7 @@ REFERENCE_WEIGHT = 0.3
 SITE_ALIASES = {"api": "api", "platform": "api", "code": "code", "cc": "code",
                 "claude-code": "code"}
 
-USER_AGENT = "docs-lookup/1.0 (python-urllib)"
+USER_AGENT = "docs-lookup/1.0 (python http.client)"
 TIMEOUT = 30
 
 
@@ -118,9 +120,15 @@ def normalise_path(site: Site, raw: str) -> tuple[Site, str]:
     if raw.endswith(".md"):
         raw = raw[:-3]
     raw = raw.strip("/")
-    if not raw or not re.fullmatch(r"[A-Za-z0-9._/-]+", raw) or ".." in raw.split("/"):
+    if not valid_path(raw):
         raise LookupError_(f"not a doc page path: {raw!r}")
     return site, raw
+
+
+def valid_path(path: str) -> bool:
+    """A doc path safe to use as a cache directory: no traversal, no odd characters."""
+    return bool(path) and bool(re.fullmatch(r"[A-Za-z0-9._/-]+", path)) and \
+        not any(part in ("", ".", "..") for part in path.split("/"))
 
 
 def page_url(site: Site, path: str, *, md: bool = False) -> str:
@@ -135,7 +143,8 @@ def path_from_url(url: str) -> tuple[Site, str] | None:
     path = parsed.path[len(site.page_prefix):]
     if path.endswith(".md"):
         path = path[:-3]
-    return (site, path.strip("/")) if path.strip("/") else None
+    path = path.strip("/")
+    return (site, path) if valid_path(path) else None
 
 
 # ---------------------------------------------------------------------------
@@ -191,9 +200,11 @@ def http_get(url: str) -> Fetched:
             conn.request("GET", target, headers={"User-Agent": USER_AGENT,
                                                  "Accept": "text/markdown, text/plain"})
             response = conn.getresponse()
-            body = response.read().decode("utf-8", errors="replace")
+            raw = response.read()
             status, ctype = response.status, response.getheader("Content-Type", "")
             location = response.getheader("Location")
+            encoding = (response.getheader("Content-Encoding") or "identity").lower()
+            charset = response.msg.get_content_charset() or "utf-8"
         except (OSError, http.client.HTTPException) as e:
             raise LookupError_(f"could not fetch {current}: {e}") from e
         finally:
@@ -201,6 +212,13 @@ def http_get(url: str) -> Fetched:
         if status in (301, 302, 303, 307, 308) and location:
             current = urllib.parse.urljoin(current, location)
             continue
+        if encoding != "identity":
+            raise LookupError_(f"{current} sent Content-Encoding {encoding!r}, which this tool "
+                               f"does not decode")
+        try:
+            body = raw.decode(charset)  # strict: a corrupt body must not be cached as the docs
+        except (UnicodeDecodeError, LookupError) as e:  # LookupError: unknown charset name
+            raise LookupError_(f"{current} did not decode as {charset}: {e}") from e
         return Fetched(url, current, status, ctype, body)
     raise LookupError_(f"more than {MAX_REDIRECTS} redirects from {url}")
 
@@ -212,15 +230,23 @@ def check_markdown(fetched: Fetched) -> str:
         raise LookupError_(f"404: no page at {where}. Find the current path with `find`.")
     if fetched.status != 200:
         raise LookupError_(f"HTTP {fetched.status} from {where}")
-    body = fetched.body
+    body = fetched.body.removeprefix("\ufeff")
     head = body.lstrip()[:200].lower()
     if "text/html" in fetched.content_type.lower() or head.startswith(("<!doctype", "<html")):
         raise LookupError_(f"{where} returned HTML, not markdown; the .md route may have moved")
     if not body.strip():
         raise LookupError_(f"{where} returned an empty body")
-    if re.search(r"^# Page Not Found\s*$", body, re.M):
-        raise LookupError_(f"{where} is a 'Page Not Found' page. Find the current path with `find`.")
+    if SOFT_404.search(body[:2000]):
+        raise LookupError_(f"{where} is a 'not found' page. Find the current path with `find`.")
+    if not "".join(strip_frontmatter(body)[1]).strip():
+        raise LookupError_(f"{where} has frontmatter and nothing else")
     return body
+
+
+# A page that answers 200 (or a markdown 404 body) but says the page does not exist. Matched
+# only as a heading near the top, so a page that merely discusses 404s is not refused.
+SOFT_404 = re.compile(r"^#{1,2}\s+(?:page not found|not found|this page could not be found"
+                      r"|404(?:\s*[-:|]?\s*(?:page\s+)?not found)?)\s*$", re.M | re.I)
 
 
 # ---------------------------------------------------------------------------
@@ -242,6 +268,18 @@ class Cache:
     def page_file(self, site: Site, path: str, day: str) -> pathlib.Path:
         return self._dir(site, path) / f"{day}.md"
 
+    def exists_exactly(self, target: pathlib.Path) -> bool:
+        """True only if every component below the cache root has exactly this case. On a
+        case-insensitive disk `API/Rate-Limits` would otherwise find `api/rate-limits`."""
+        if not target.exists():
+            return False
+        current = self.root
+        for part in target.relative_to(self.root).parts:
+            if part not in os.listdir(current):
+                return False
+            current = current / part
+        return True
+
     def copies(self, site: Site, path: str) -> list[pathlib.Path]:
         folder = self._dir(site, path)
         return sorted(folder.glob("????-??-??.md")) if folder.is_dir() else []
@@ -253,24 +291,42 @@ class Cache:
         return self.root / site.key / "_redirects.json"
 
     def redirects(self, site: Site) -> dict:
+        """The redirect map. It is only a cache: an unreadable one means a refetch, not a crash."""
         f = self._redirects_file(site)
-        return json.loads(f.read_text()) if f.exists() else {}
+        if not f.exists():
+            return {}
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"warning: ignoring unreadable redirect map {f}: {e}", file=sys.stderr)
+            return {}
+        return data if isinstance(data, dict) else {}
 
-    def record_redirect(self, site: Site, old: str, new: str, day: str) -> None:
+    def record_redirect(self, site: Site, old: str, new_site: Site, new: str, day: str) -> None:
+        # Read-modify-write without a lock: two processes recording at once can lose one entry,
+        # which costs a refetch. The write itself is atomic, so the file is never torn.
         data = self.redirects(site)
-        data[old] = {"to": new, "seen": day}
-        f = self._redirects_file(site)
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(data, indent=2, sort_keys=True))
+        data[old] = {"site": new_site.key, "to": new, "seen": day}
+        self.write(self._redirects_file(site), json.dumps(data, indent=2, sort_keys=True))
 
     @staticmethod
     def write(target: pathlib.Path, text: str) -> None:
+        """Write via a private temp file and an atomic rename, so concurrent writers never share a
+        temp file and a reader never sees half a page. The bytes are checked before the rename."""
+        data = text.encode("utf-8")
         target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_suffix(target.suffix + ".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(target)
-        if target.read_text(encoding="utf-8") != text:  # never trust a write blindly
-            raise LookupError_(f"cache write to {target} did not read back")
+        fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=target.name + ".", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            if pathlib.Path(tmp).read_bytes() != data:  # never trust a write blindly
+                raise LookupError_(f"cache write to {target} did not read back")
+            os.replace(tmp, target)
+        except BaseException:
+            pathlib.Path(tmp).unlink(missing_ok=True)
+            raise
 
 
 def default_cache_dir() -> pathlib.Path:
@@ -302,19 +358,40 @@ class Page:
     retrieved: str
     lines: list[str]
     headings: list[Heading]
-    redirected_from: str | None = None
+    redirected_from: str | None = None  # the URL that was asked for, when it moved
 
     @property
     def url(self) -> str:
         return page_url(self.site, self.path)
 
 
-def slugify(text: str) -> str:
-    """The anchor the doc sites give a heading: lower case, punctuation dropped, spaces to '-'."""
+def slugify(text: str, style: str = "code") -> str:
+    """The HTML id a doc site gives a heading. The two sites differ, so each has a style.
+
+    Measured against the live HTML ids on 2026-12-15:
+      code      "Troubleshoot a setting that doesn't apply" -> troubleshoot-a-setting-that-doesn’t-apply
+                "Broken settings in a `-p` run"              -> broken-settings-in-a-p-run
+                "The `/hooks` menu"                          -> the-/hooks-menu
+                "CLAUDE.md files"                            -> claude-md-files
+      platform  "Replacing the `max_tokens=1` workaround"   -> replacing-the-max-tokens-1-workaround
+    Inferred from those samples, not from either site's source. find_section also matches an
+    anchor with all punctuation ignored, so a spelling these rules miss still resolves.
+    """
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)  # keep link text only
     text = text.lower().replace("`", "")
-    text = re.sub(r"[^\w\s-]", "", text)
-    return re.sub(r"\s+", "-", text.strip())
+    if style == "platform":
+        text = re.sub(r"[_=]", "-", text)
+        text = re.sub(r"[^\w\s-]", "", text)
+    else:
+        text = text.replace("'", "\u2019").replace(".", "-")
+        text = re.sub(r"[^\w\s\-\u2019/]", "", text)
+    text = re.sub(r"\s+", "-", text.strip())
+    return re.sub(r"-{2,}", "-", text).strip("-")
+
+
+def loose(anchor: str) -> str:
+    """An anchor with everything but letters and digits removed, for lenient matching."""
+    return re.sub(r"[^a-z0-9]", "", urllib.parse.unquote(anchor).lower())
 
 
 def strip_frontmatter(text: str) -> tuple[dict, list[str]]:
@@ -335,22 +412,22 @@ def parse_page(site: Site, path: str, text: str, retrieved: str,
                redirected_from: str | None = None) -> Page:
     meta, lines = strip_frontmatter(text)
     headings: list[Heading] = []
-    fence: str | None = None
+    fence: tuple[str, int] | None = None  # (character, length) of the open fence
     for i, line in enumerate(lines):
-        stripped = line.lstrip()
+        stripped = line.strip()
         m = re.match(r"^(`{3,}|~{3,})", stripped)
-        if m:
-            if fence is None:
-                fence = m.group(1)[0] * 3
-            elif stripped.startswith(fence):
-                fence = None
+        if fence is None and m:
+            fence = (m.group(1)[0], len(m.group(1)))
             continue
         if fence:
+            # CommonMark: closed only by the same character, at least as long, nothing after it.
+            if re.fullmatch(rf"{re.escape(fence[0])}{{{fence[1]},}}", stripped):
+                fence = None
             continue
-        h = re.match(r"^(#{1,6})\s+(.+?)\s*#*\s*$", line)
-        if h:
+        h = re.match(r"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", line)
+        if h and h.group(2).strip():
             text_ = h.group(2).strip()
-            headings.append(Heading(len(h.group(1)), text_, i, slugify(text_)))
+            headings.append(Heading(len(h.group(1)), text_, i, slugify(text_, site.slug_style)))
     title = meta.get("title") or next((h.text for h in headings if h.level == 1), path)
     return Page(site, path, title, retrieved, lines, headings, redirected_from)
 
@@ -369,8 +446,9 @@ class Section:
 
     @property
     def url(self) -> str:
-        return self.page.url + (f"#{self.heading.anchor}" if self.heading and
-                                self.heading.level > 1 else "")
+        if not self.heading or self.heading.level == 1:
+            return self.page.url
+        return f"{self.page.url}#{urllib.parse.quote(self.heading.anchor, safe='-_.~')}"
 
     def trail(self) -> str:
         """Ancestor headings, for context: 'Tool-specific permission rules > Bash'."""
@@ -398,8 +476,9 @@ def sections(page: Page) -> list[Section]:
         out.append(Section(page, None, 0, first, first))
     for i, h in enumerate(hs):
         own_end = hs[i + 1].line if i + 1 < len(hs) else len(page.lines)
-        end = next((later.line for later in hs[i + 1:] if later.level <= h.level),
-                   len(page.lines))
+        # The page title is a container, not a section: its "whole section" would be the page.
+        end = own_end if h.level == 1 else next(
+            (later.line for later in hs[i + 1:] if later.level <= h.level), len(page.lines))
         out.append(Section(page, h, h.line, end, own_end))
     return out
 
@@ -413,8 +492,10 @@ def section_at(page: Page, line: int) -> Section:
 def find_section(page: Page, query: str) -> Section:
     q = query.strip().lstrip("#").strip()
     secs = [s for s in sections(page) if s.heading]
+    style = page.site.slug_style
     for test in (lambda s: s.heading.text.lower() == q.lower(),
-                 lambda s: s.heading.anchor == slugify(q),
+                 lambda s: s.heading.anchor in (urllib.parse.unquote(q), slugify(q, style)),
+                 lambda s: bool(loose(q)) and loose(s.heading.anchor) == loose(q),
                  lambda s: q.lower() in s.heading.text.lower()):
         hits = [s for s in secs if test(s)]
         if len(hits) == 1:
@@ -425,21 +506,24 @@ def find_section(page: Page, query: str) -> Section:
     raise LookupError_(f"no heading matches {query!r} on {page.url}. Outline:\n" + outline(page))
 
 
-LINK = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+LINK = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|\bhref=[\"']([^\"']+)[\"']")
 
 
 def doc_links(sec: Section) -> list[str]:
     """Doc pages this section points to, as citable URLs (anchors kept, .md dropped)."""
     seen: list[str] = []
     base = page_url(sec.page.site, sec.page.path)
-    for target in LINK.findall(sec.text()):
+    for markdown_target, href in LINK.findall(sec.text()):
+        target = markdown_target or href  # [text](url), or <Card href="..."> in MDX
         if target.startswith("#"):
             url = base + target
         else:
             url = urllib.parse.urljoin(page_url(sec.page.site, sec.page.path, md=True), target)
         parsed = urllib.parse.urlsplit(url)
-        if not site_for_host(parsed.netloc) or "/docs/" not in parsed.path:
-            continue
+        site = site_for_host(parsed.netloc)
+        if not site or not parsed.path.startswith(site.page_prefix) or \
+                pathlib.PurePosixPath(parsed.path).suffix not in ("", ".md"):
+            continue  # off-site, not an English doc page, or an image
         path = parsed.path[:-3] if parsed.path.endswith(".md") else parsed.path
         url = urllib.parse.urlunsplit(("https", parsed.netloc, path, "", parsed.fragment))
         if url != sec.url and url not in seen:
@@ -459,11 +543,13 @@ STOPWORDS = {"a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does
              "from", "how", "i", "if", "in", "into", "is", "it", "its", "of", "on", "or",
              "that", "the", "this", "to", "was", "what", "when", "where", "which", "who",
              "why", "will", "with", "you", "your"}
-SUFFIXES = ("ations", "ation", "ings", "ing", "als", "al", "ies", "ied", "ed", "es", "s", "e")
+SUFFIXES = ("ations", "ation", "ings", "ing", "als", "al", "ed", "es", "s", "e")
 
 
 def stem(word: str) -> str:
     """Crude suffix stripping so approve/approval/approved meet. Not a real stemmer."""
+    if word.endswith(("ies", "ied")) and len(word) >= 6:
+        return word[:-3] + "y"  # policies, denied -> policy, deny
     for suffix in SUFFIXES:
         if word.endswith(suffix) and len(word) - len(suffix) >= 4:
             return word[: -len(suffix)]
@@ -537,7 +623,7 @@ ENTRY = re.compile(r"^\s*-\s*\[(?P<title>[^\]]+)\]\((?P<url>https?://[^)\s]+)\)"
 
 
 def parse_index(site: Site, text: str) -> list[Entry]:
-    entries, group = [], ""
+    entries, group, unparsed = [], "", []
     for line in text.splitlines():
         h = re.match(r"^#{2,6}\s+(.+)$", line)
         if h:
@@ -545,12 +631,19 @@ def parse_index(site: Site, text: str) -> list[Entry]:
             continue
         m = ENTRY.match(line)
         if not m:
+            if re.match(r"^\s*-\s*\[", line) and "](" in line:
+                unparsed.append(line.strip())  # looks like an entry but is not one we can read
             continue
         located = path_from_url(m.group("url"))
         if not located or located[0].key != site.key:
+            if f"{site.host}{site.page_prefix}" in m.group("url"):
+                unparsed.append(line.strip())  # an English page whose path we refused
             continue
         entries.append(Entry(site, located[1], m.group("title").strip(),
                              (m.group("desc") or "").strip(), group))
+    if unparsed:
+        print(f"warning: {len(unparsed)} line(s) of {site.index_url} look like entries but were not "
+              f"read; the index format may have changed. First: {unparsed[0][:120]}", file=sys.stderr)
     return entries
 
 
@@ -564,11 +657,12 @@ class Docs:
         self.cache = cache
         self.refresh = refresh
         self.fetch = fetch or http_get
+        self.day = today()  # one date per run, so a run that crosses midnight stays consistent
 
     def index(self, site: Site) -> list[Entry]:
-        day = today()
+        day = self.day
         f = self.cache.index_file(site, day)
-        if f.exists() and not self.refresh:
+        if self.cache.exists_exactly(f) and not self.refresh:
             text = f.read_text(encoding="utf-8")
         else:
             text = check_markdown(self.fetch(site.index_url))
@@ -579,22 +673,28 @@ class Docs:
         return entries
 
     def page(self, site: Site, path: str) -> Page:
-        day = today()
+        day = self.day
+        asked = page_url(site, path)
+        moved_from = None
         alias = self.cache.redirects(site).get(path)
-        if alias and alias.get("seen") == day and not self.refresh:
-            moved_from, path = path, alias["to"]
-        else:
-            moved_from = None
+        if isinstance(alias, dict) and alias.get("seen") == day and not self.refresh:
+            to_site, to_path = SITES.get(alias.get("site", site.key)), alias.get("to", "")
+            if to_site and valid_path(to_path):
+                moved_from, site, path = asked, to_site, to_path
         f = self.cache.page_file(site, path, day)
-        if f.exists() and not self.refresh:
+        if self.cache.exists_exactly(f) and not self.refresh:
             return parse_page(site, path, f.read_text(encoding="utf-8"), day, moved_from)
         fetched = self.fetch(page_url(site, path, md=True))
         body = check_markdown(fetched)
         located = path_from_url(fetched.final_url)
-        if located and located[1] != path:
+        if fetched.final_url != fetched.url and not located:
+            raise LookupError_(f"{fetched.url} redirected to {fetched.final_url}, which is not a "
+                               f"doc page path")
+        if located and (located[0].key, located[1]) != (site.key, path):
             final_site, final_path = located
-            self.cache.record_redirect(site, path, final_path, day)
-            moved_from, site, path = path, final_site, final_path
+            self.cache.record_redirect(site, path, final_site, final_path, day)
+            moved_from = moved_from or page_url(site, path)
+            site, path = final_site, final_path
         self.cache.write(self.cache.page_file(site, path, day), body)
         return parse_page(site, path, body, day, moved_from)
 
@@ -631,7 +731,7 @@ def citation(sec: Section, matched: list[str] | None = None, score: float | None
     record = {"title": sec.page.title, "url": sec.url, "section": sec.trail(),
               "retrieved": sec.page.retrieved, "links": doc_links(sec), "text": sec.text()}
     if sec.page.redirected_from:
-        record["redirected_from"] = page_url(sec.page.site, sec.page.redirected_from)
+        record["redirected_from"] = sec.page.redirected_from
     if matched is not None:
         record["matched"] = matched
     if score is not None:
@@ -656,7 +756,7 @@ def print_record(r: dict) -> None:
 def page_header(page: Page) -> None:
     print(f"title: {page.title}\nurl: {page.url}\nretrieved: {page.retrieved}")
     if page.redirected_from:
-        print(f"redirected_from: {page_url(page.site, page.redirected_from)}")
+        print(f"redirected_from: {page.redirected_from}")
 
 
 def emit(records: list[dict], as_json: bool) -> None:
@@ -674,12 +774,7 @@ def no_hits(page: Page, what: str, as_json: bool) -> int:
                f"This is NOT evidence the page does not say it: paraphrase, a qualifier or a "
                f"linked page can hold the answer. Read the candidate sections in this outline:\n"
                f"\n{outline(page)}")
-    if as_json:
-        print("[]")
-        print(message, file=sys.stderr)
-    else:
-        print(message)
-    return 1
+    return nothing_found(message, as_json)
 
 
 # ---------------------------------------------------------------------------
@@ -697,16 +792,15 @@ def cmd_find(docs: Docs, args) -> int:
     ranked = [(sc, e) for sc, e in sorted(zip(scores, entries, strict=True),
                                           key=lambda p: -p[0]) if sc > 0][: args.limit]
     if not ranked:
-        print(f"no index entry matches {' '.join(args.words)!r}; try other words "
-              f"(the index holds titles and one-line descriptions only).")
-        return 1
+        return nothing_found(f"no index entry matches {' '.join(args.words)!r}; try other words "
+                             f"(the index holds titles and one-line descriptions only).", args.json)
     if args.json and not args.deep:
         print(json.dumps([{"site": e.site.key, "path": e.path, "title": e.title,
                            "description": e.description, "url": page_url(e.site, e.path),
-                           "retrieved": today()} for _, e in ranked], indent=2,
+                           "retrieved": docs.day} for _, e in ranked], indent=2,
                          ensure_ascii=False))
     elif not args.deep:
-        print(f"retrieved: {today()}")
+        print(f"retrieved: {docs.day}")
         for _, e in ranked:
             desc = f": {e.description}" if e.description else ""
             print(f"{e.site.key:<5} {e.path}  {e.title}{desc}")
@@ -715,8 +809,22 @@ def cmd_find(docs: Docs, args) -> int:
         secs = [s for p in pages for s in sections(p)]
         weights = {(e.site.key, e.path): e.weight for e in entries if e.weight != 1.0}
         top = rank_sections(" ".join(args.words), secs, args.limit, weights)
+        if not top:
+            return nothing_found(f"no section of the {len(pages)} pages searched matches "
+                                 f"{' '.join(args.words)!r}. This is NOT evidence the docs do "
+                                 f"not say it; read the outlines of the likeliest pages.", args.json)
         emit([citation(s, score=sc) for sc, s in top], args.json)
     return 0
+
+
+def nothing_found(message: str, as_json: bool) -> int:
+    """Exit 1. Under --json, stdout stays valid JSON and the message goes to stderr."""
+    if as_json:
+        print("[]")
+        print(message, file=sys.stderr)
+    else:
+        print(message)
+    return 1
 
 
 def deep_pages(docs: Docs, sites: list[Site], entries: list[Entry], top: list[Entry]) -> list[Page]:
@@ -757,10 +865,9 @@ def cmd_get(docs: Docs, args) -> int:
         return 0
     if args.json:
         print(json.dumps({"title": page.title, "url": page.url, "retrieved": page.retrieved,
-                          "redirected_from": page.redirected_from and
-                          page_url(page.site, page.redirected_from),
-                          "outline": [{"level": h.level, "heading": h.text,
-                                       "url": f"{page.url}#{h.anchor}"} for h in page.headings]},
+                          "redirected_from": page.redirected_from,
+                          "outline": [{"level": h.level, "heading": h.text, "url": s.url}
+                                      for s in sections(page) if (h := s.heading)]},
                          indent=2, ensure_ascii=False))
     else:
         page_header(page)
@@ -802,6 +909,18 @@ def cmd_diff(docs: Docs, args) -> int:
     return 0
 
 
+def _count(minimum: int):
+    def parse(value: str) -> int:
+        try:
+            number = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
+        if number < minimum:
+            raise argparse.ArgumentTypeError(f"must be {minimum} or more, got {number}")
+        return number
+    return parse
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--cache-dir", type=pathlib.Path, default=None,
@@ -816,8 +935,8 @@ def build_parser() -> argparse.ArgumentParser:
     f = sub.add_parser("find", parents=[common], help="search both llms.txt indexes")
     f.add_argument("words", nargs="+")
     f.add_argument("--site", help="api or code (default both)")
-    f.add_argument("--limit", type=int, default=10)
-    f.add_argument("--deep", type=int, default=0, metavar="N",
+    f.add_argument("--limit", type=_count(1), default=10)
+    f.add_argument("--deep", type=_count(0), default=0, metavar="N",
                    help="fetch the top N pages and rank their sections too")
     f.set_defaults(run=cmd_find)
 
@@ -838,7 +957,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("site")
     r.add_argument("path")
     r.add_argument("words", nargs="+")
-    r.add_argument("--limit", type=int, default=3)
+    r.add_argument("--limit", type=_count(1), default=3)
     r.set_defaults(run=cmd_search)
 
     d = sub.add_parser("diff", parents=[common], help="today's copy against the last saved one")
@@ -852,25 +971,39 @@ PAGE_COMMANDS = ("get", "section", "search", "diff")
 
 
 def infer_site(argv: list[str]) -> list[str]:
-    """`get https://code.claude.com/docs/en/memory.md` works without the site: the URL names it."""
-    for i, arg in enumerate(argv):
-        if arg in PAGE_COMMANDS:
-            nxt = argv[i + 1] if i + 1 < len(argv) else ""
-            if nxt.startswith(("http://", "https://")):
-                found = site_for_host(urllib.parse.urlsplit(nxt).netloc)
-                if found:
-                    return argv[: i + 1] + [found.key] + argv[i + 1:]
-            break
+    """`get https://code.claude.com/docs/en/memory.md` works without the site: the URL names it.
+    Only the token straight after the subcommand is looked at, never a search word."""
+    i = next((n for n, arg in enumerate(argv) if not arg.startswith("-")), None)
+    if i is None or argv[i] not in PAGE_COMMANDS or i + 1 >= len(argv):
+        return argv
+    nxt = argv[i + 1]
+    if nxt.startswith(("http://", "https://")):
+        found = site_for_host(urllib.parse.urlsplit(nxt).netloc)
+        if not found:
+            raise LookupError_(f"{urllib.parse.urlsplit(nxt).netloc} is not one of the doc sites "
+                               f"({', '.join(s.host for s in SITES.values())})")
+        return argv[: i + 1] + [found.key] + argv[i + 1:]
     return argv
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(infer_site(list(sys.argv[1:] if argv is None else argv)))
-    docs = Docs(Cache(args.cache_dir or default_cache_dir()), refresh=args.refresh)
+    """Exit 0 found, 1 nothing matched, 2 any error (never a traceback that reads as exit 1)."""
     try:
-        return args.run(docs, args)
+        args = build_parser().parse_args(infer_site(list(sys.argv[1:] if argv is None else argv)))
+        docs = Docs(Cache(args.cache_dir or default_cache_dir()), refresh=args.refresh)
+        code = args.run(docs, args)
+        sys.stdout.flush()
+        return code
+    except BrokenPipeError:
+        # The reader closed the pipe (`| head`). What it got is partial; say so with 141, the
+        # shell's code for SIGPIPE, and keep Python from failing again while flushing at exit.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 141
     except LookupError_ as e:
         print(f"error: {e}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
 
 

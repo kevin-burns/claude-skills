@@ -83,6 +83,9 @@ list was not searched. `diff <site>
 recorded. `--json` on every command gives `title`, `url`, `section`, `retrieved`, `links` and
 `text` per section. `--refresh` refetches a page already fetched today.
 
+To grep for a CLI flag, attach the pattern with `=` so it is not read as an option:
+`docslook get code cli-reference --grep=--max-turns`.
+
 A path may be given as `agent-sdk/permissions`, `/docs/en/agent-sdk/permissions.md` or the
 full URL. With a full URL the site argument can be left out:
 `docslook get https://code.claude.com/docs/en/memory.md --grep paths`.
@@ -114,6 +117,12 @@ link: ...
   a label for every fact in it: the API rate-limits page states how OTPM treats `max_tokens`
   under "Cache-aware ITPM". Cite the heading the tool reports, and quote the sentence, so the
   reader is not misled by the heading alone.
+- **Anchors are derived from the heading text**, following each site's rules as measured. On
+  2026-12-15, 32 of 388 Claude Code headings on five large pages had a different id on the site:
+  ids set by hand ("Wrappers" is `#process-wrappers`) or headings inside tabs and accordions.
+  The platform site matched 15 of 15. The page URL is always right; cite the `section` name with
+  it so a reader can find the place if the anchor does not jump. `section` accepts the site's
+  own anchors from `link:` lines too, with punctuation ignored.
 - `redirected_from:` means the path you asked for has moved. **Cite the `url`, not the old
   path.**
 
@@ -122,14 +131,16 @@ link: ...
 | Code | Meaning |
 |---|---|
 | 0 | found |
-| 1 | `--grep` or `search` matched nothing on that page; the outline is printed (to stderr under `--json`, with `[]` on stdout). **Read it (rule 4); this is not an answer.** |
-| 2 | error: 404, HTML instead of markdown, an empty body, a "Page Not Found" page, a network failure, an ambiguous heading. The message says which. |
+| 1 | `find`, `--grep` or `search` matched nothing; `get` and `search` print the page outline. Under `--json`, stdout is `[]` and the message goes to stderr. **Read the outline (rule 4); this is not an answer.** |
+| 2 | error: 404, HTML instead of markdown, an empty or frontmatter-only body, a "not found" page, a redirect off the English docs, an undecodable body, a network or cache failure, an ambiguous heading, a bad argument. The message says which. |
+| 141 | the reader closed the pipe early (`\| head`): the output you saw is partial. |
 
 A 404 is never "the docs say nothing": the page moved or the path is wrong. Run `find`.
 
 ## Cache
 
-Every fetch is saved as `<cache>/<site>/<path>/<YYYY-MM-DD>.md`; indexes as
+Every fetch is saved as `<cache>/<site>/<path>/<YYYY-MM-DD>.md` (the local calendar date,
+fixed once per run); indexes as
 `<cache>/<site>/_index/<date>.txt`. Same-day calls reuse the copy; a new day refetches. The
 cache is `--cache-dir`, else `$DOCS_LOOKUP_CACHE`, else `~/.cache/docs-lookup`. A project
 that wants its copies beside its own sources points it there (for example
