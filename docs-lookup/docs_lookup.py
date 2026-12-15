@@ -30,9 +30,11 @@ import pathlib
 import re
 import sys
 import tempfile
+import threading
 import urllib.parse
 import urllib.request
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 # ---------------------------------------------------------------------------
 # Sites. Everything a caller should not need to know about URLs lives here.
@@ -84,6 +86,8 @@ SITE_ALIASES = {"api": "api", "platform": "api", "code": "code", "cc": "code",
 
 USER_AGENT = "docs-lookup/1.0 (python http.client)"
 TIMEOUT = 30
+# Parallel page fetches for find --deep. Kept small: these are someone else's servers.
+FETCH_WORKERS = 4
 
 
 class LookupError_(Exception):
@@ -261,6 +265,7 @@ def today() -> str:
 class Cache:
     def __init__(self, root: pathlib.Path):
         self.root = root
+        self._redirect_lock = threading.Lock()  # threads within one run never lose an entry
 
     def _dir(self, site: Site, path: str) -> pathlib.Path:
         return self.root / site.key / path
@@ -305,9 +310,10 @@ class Cache:
     def record_redirect(self, site: Site, old: str, new_site: Site, new: str, day: str) -> None:
         # Read-modify-write without a lock: two processes recording at once can lose one entry,
         # which costs a refetch. The write itself is atomic, so the file is never torn.
-        data = self.redirects(site)
-        data[old] = {"site": new_site.key, "to": new, "seen": day}
-        self.write(self._redirects_file(site), json.dumps(data, indent=2, sort_keys=True))
+        with self._redirect_lock:
+            data = self.redirects(site)
+            data[old] = {"site": new_site.key, "to": new, "seen": day}
+            self.write(self._redirects_file(site), json.dumps(data, indent=2, sort_keys=True))
 
     @staticmethod
     def write(target: pathlib.Path, text: str) -> None:
@@ -839,12 +845,19 @@ def deep_pages(docs: Docs, sites: list[Site], entries: list[Entry], top: list[En
                       f"(renamed? update HUBS)", file=sys.stderr)
             elif (site, hub) not in wanted:
                 wanted.append((site, hub))
-    pages, failed = [], []
-    for site, path in wanted:
+    def fetch(target: tuple[Site, str]) -> Page | str:
+        site, path = target
         try:
-            pages.append(docs.page(site, path))
+            return docs.page(site, path)
         except LookupError_ as e:
-            failed.append(f"{site.key}/{path}: {e}")
+            return f"{site.key}/{path}: {e}"
+
+    # Threads, not asyncio: the work is a few dozen blocking HTTPS calls and the cache is
+    # already safe for concurrent writers. map() keeps the order, so ranking ties stay stable.
+    with ThreadPoolExecutor(max_workers=FETCH_WORKERS) as pool:
+        results = list(pool.map(fetch, wanted))
+    pages = [r for r in results if isinstance(r, Page)]
+    failed = [r for r in results if isinstance(r, str)]
     for line in failed:
         print(f"warning: not searched: {line}", file=sys.stderr)
     if not pages:

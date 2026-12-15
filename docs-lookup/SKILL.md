@@ -77,8 +77,8 @@ docslook section code agent-sdk/permissions "Allow and deny rules"
 prompt caching, refusals, stop reasons, compaction, batches, data retention, models) and
 ranks all their sections in one step. Generated endpoint reference pages rank lower. Use it when
 the fact may be filed under a page title you would not guess: `.claude/rules` is documented
-in `memory`, not under "rules". It prints the pages it searched on stderr; a page not in that
-list was not searched. `diff <site>
+in `memory`, not under "rules". It fetches up to four pages at a time and prints the pages it searched on stderr; a page
+not in that list was not searched. `diff <site>
 <path>` compares today's copy with the last saved one, to see what changed since a fact was
 recorded. `--json` on every command gives `title`, `url`, `section`, `retrieved`, `links` and
 `text` per section. `--refresh` refetches a page already fetched today.

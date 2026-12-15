@@ -654,3 +654,35 @@ def test_find_deep_with_no_matching_section_exits_1(tmp_path, monkeypatch, capsy
 
 def test_slug_dot_rule():
     assert dl.slugify("CLAUDE.md files", "code") == "claude-md-files"
+
+
+
+def test_deep_fetches_in_parallel_keeps_order_and_reports_failures(tmp_path, monkeypatch, capsys):
+    import threading
+    import time
+    paths = ["memory", "mcp", "hooks", "skills", "settings"]
+    index = "".join(f"- [{p}](https://code.claude.com/docs/en/{p}.md): widget {p}\n" for p in paths)
+    live, peak, lock = [0], [0], threading.Lock()
+
+    class SlowFetch(FakeFetch):
+        def __call__(self, url):
+            with lock:
+                live[0] += 1
+                peak[0] = max(peak[0], live[0])
+            time.sleep(0.05)
+            with lock:
+                live[0] -= 1
+            return super().__call__(url)
+
+    routes = {CODE.index_url: ok(CODE.index_url, index)}
+    for p in paths[:-1]:  # "settings" is missing: a 404 that must be reported, not hidden
+        u = dl.page_url(CODE, p, md=True)
+        routes[u] = ok(u, f"# {p}\n\n## Widget {p}\n\nwidget text\n")
+    monkeypatch.setattr(dl, "HUBS", {"code": (), "api": ()})
+    monkeypatch.setattr(dl, "http_get", SlowFetch(routes))
+    rc = dl.main(["find", "widget", "--site", "code", "--deep", "5", "--json", "--cache-dir", str(tmp_path)])
+    out, err = capsys.readouterr()
+    assert rc == 0 and 1 < peak[0] <= dl.FETCH_WORKERS
+    assert "not searched: code/settings" in err and "searched 4 pages" in err
+    searched = err.split("searched 4 pages: ")[1].split()
+    assert searched == [f"code/{p}" for p in paths[:-1]]  # input order, not completion order
