@@ -59,7 +59,7 @@ When sources disagree, the higher tier wins and you report the conflict explicit
 - **Repo facts:** `Grep`/`Glob`/`Read` the named file. Cite `path:line`.
 - **Library / API / CLI facts:** resolve by library NAME, then fetch —
   `c7search resolve --library-name "<lib>" "<topic>"` to get the ID, then
-  `c7search docs "<id>" --topic "<topic>"`. Avoid `c7search ask "<long query>"`: it
+  `c7search docs "<id>" "<question>"`. Avoid `c7search ask "<long query>"`: it
   ranks the whole query string and drifts to the wrong library on incidental
   keywords. For a specific doc page use `WebFetch`. Cite the library ID or URL.
 - **Azure / Microsoft facts:** `microsoft_docs_search "<query>"` to find the doc,

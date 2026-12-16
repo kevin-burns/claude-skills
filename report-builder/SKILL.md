@@ -113,7 +113,7 @@ memory — these drift. Confirm the version and the option name before pinning:
 ```bash
 # resolve then fetch — see the c7search skill (avoid `ask`)
 LIB=$(c7search resolve --library-name "chart.js" "bar chart options" --json --limit 1 | jq -r '.[0].id')
-c7search docs "$LIB" --topic "bar chart options" --tokens 3000
+c7search docs "$LIB" "bar chart options"
 ```
 
 Or check the official docs/CDN. If you can't verify, leave the version as a clearly-marked

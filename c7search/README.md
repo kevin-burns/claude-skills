@@ -15,7 +15,7 @@ model context without filtering.
 ```bash
 LIB=$(c7search resolve --library-name "next.js" "app router middleware" \
         --json --limit 1 | jq -r '.[0].id')
-c7search docs "$LIB" --topic "middleware" --tokens 4000
+c7search docs "$LIB" "middleware"
 ```
 
 The value is narrow and real: it answers "what does this API actually look like *now*",
@@ -33,14 +33,15 @@ generating code against a library whose surface may have moved.
   free-form search, ranking the *entire query string*, so incidental keywords drag it to
   the wrong library. Measured misses: a query mentioning "mock" resolved to a
   mock-testing library, "plugins" to a plugins SDK, and "register a tool in fastmcp" to a
-  Go dependency-injection library. Resolve by library **name** instead, then narrow with
-  `--topic`. [`SKILL.md`](./SKILL.md) has the detail.
+  Go dependency-injection library. Resolve by library **name** instead, then pass the
+  question to `docs`. [`SKILL.md`](./SKILL.md) has the detail.
 
 ## Requirements
 
-- The `c7search` binary: `go install github.com/kevin-burns/c7search@latest`, with
-  `$(go env GOPATH)/bin` on `$PATH`. Release binaries and per-OS notes (macOS Gatekeeper,
-  Windows SmartScreen) are in the [CLI README](https://github.com/kevin-burns/c7search#install).
+- The `c7search` binary: `brew install --cask kevin-burns/tap/c7search` (macOS or Linux),
+  or `go install github.com/kevin-burns/c7search@latest` with `$(go env GOPATH)/bin` on
+  `$PATH`. macOS release binaries are signed and notarised from v0.2.1. Release archives
+  and Windows notes are in the [CLI README](https://github.com/kevin-burns/c7search#install).
 - `jq`, for the two-step recipe above.
 - **No API key needed.** `CONTEXT7_API_KEY=ctx7sk-…` is optional and only lifts rate
   limits; the anonymous tier is fine for casual lookups. `c7search auth status` reports
@@ -56,9 +57,9 @@ hits the same endpoints without the caching or retries.
 payloads 24 hours — repeated queries run roughly 10× faster. Pass `--no-cache` only when
 you genuinely need fresh data, such as a release you just published.
 
-**Budget tokens to the question.** `1500` for one API signature, `4000–6000` for a
-feature walkthrough (default `5000`), `10000+` for a whole-library reference — though the
-anonymous tier may rate-limit at that size.
+**The question is required, and there is no token budget.** `docs` takes the question
+after the library ID and exits `4` without one. Context7's `/v2/context` endpoint has no
+token budget, so from c7search v0.3.0 `--tokens` is ignored with a warning on stderr.
 
 **Exit codes are semantic**, so a script can branch on them: `1` no results, `2` API
 error, `3` auth, `4` usage. `--debug` is safe to leave on; bearer tokens and URL

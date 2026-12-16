@@ -27,11 +27,12 @@ straight into the model context without filtering.
 command -v c7search >/dev/null 2>&1 && c7search version || echo MISSING
 ```
 
-If `MISSING`: the quickest install (and the only one needing no extra
-steps on macOS) is `go install github.com/kevin-burns/c7search@latest`,
-then ensure `$(go env GOPATH)/bin` is on `$PATH`. For release binaries
-and per-OS notes (macOS Gatekeeper, Windows SmartScreen), see the install
-section of the README: <https://github.com/kevin-burns/c7search#install>.
+If `MISSING`, install it with Homebrew (macOS or Linux):
+`brew install --cask kevin-burns/tap/c7search`. With Go instead:
+`go install github.com/kevin-burns/c7search@latest`, then make sure
+`$(go env GOPATH)/bin` is on `$PATH`. macOS release binaries are signed
+and notarised from v0.2.1. For release archives and Windows notes, see the
+install section of the README: <https://github.com/kevin-burns/c7search#install>.
 If you can't install a binary, fall back to the curl-based `context7`
 skill (same endpoints, no caching/retries):
 <https://github.com/intellectronica/agent-skills/blob/main/skills/context7/SKILL.md>
@@ -52,7 +53,7 @@ predictable resolution.
 > **"plugins"** to a plugins SDK, **"register a tool in fastmcp"** to a Go DI
 > library. The more keywords you stuff in, the worse it gets. Instead resolve by
 > library **name** (Step 1) — that anchors resolution to the actual library, then
-> use `--topic` on `docs` to focus. Treat `ask` as a last resort.
+> pass the question to `docs` to focus. Treat `ask` as a last resort.
 
 **Step 1 — resolve the library ID.** Use `--library-name` when you know
 the name; the positional argument becomes the relevance topic:
@@ -70,10 +71,10 @@ high-trust hits for unrelated libraries:
 c7search resolve "<query>" --json --limit 5 | jq '.[] | {id, trustScore, totalSnippets, stars}'
 ```
 
-**Step 2 — fetch docs.** Pass the resolved ID and a semantic `--topic`:
+**Step 2 — fetch docs.** Pass the resolved ID and the question. The question is required (exit `4` without it):
 
 ```bash
-c7search docs "<library-id>" --topic "<topic>" --tokens <budget>
+c7search docs "<library-id>" "<question>"
 ```
 
 ## Examples
@@ -83,7 +84,7 @@ c7search docs "<library-id>" --topic "<topic>" --tokens <budget>
 ```bash
 LIB=$(c7search resolve --library-name "next.js" "app router middleware" --json --limit 1 \
         | jq -r '.[0].id')
-c7search docs "$LIB" --topic "middleware" --tokens 4000
+c7search docs "$LIB" "middleware"
 ```
 
 **Filter by language before ingesting (only TypeScript snippets):**
@@ -91,7 +92,7 @@ c7search docs "$LIB" --topic "middleware" --tokens 4000
 ```bash
 LIB=$(c7search resolve --library-name "next.js" "server actions" --json --limit 1 \
         | jq -r '.[0].id')
-c7search docs "$LIB" --topic "server actions" --tokens 6000 --json \
+c7search docs "$LIB" "server actions" --json \
   | jq '.snippets[] | select(.codeLanguage | test("typescript|ts"))'
 ```
 
@@ -103,13 +104,10 @@ context. Use `--json` **only** when you need to filter or sort snippets by
 a structured field (`codeLanguage`, `codeTitle`) before ingesting — it
 adds ~10–15% token overhead from the JSON envelope.
 
-## Token budget (`--tokens`)
+## No token budget
 
-| Goal | Budget |
-|---|---|
-| One specific API call (signature, parameters) | `1500` |
-| Walkthrough of a feature (default) | `4000–6000` (default `5000`) |
-| Whole-library reference | `10000+` (anonymous tier may rate-limit) |
+Do not pass `--tokens`. The Context7 `/v2/context` endpoint has no token
+budget, so the flag has no effect. c7search writes a warning to stderr.
 
 ## Exit codes — branch on `$?`
 
@@ -122,7 +120,7 @@ adds ~10–15% token overhead from the JSON envelope.
 | `4` | Usage / bad request |
 
 ```bash
-if ! out=$(c7search docs "$LIB" --topic "$TOPIC" 2>&1); then
+if ! out=$(c7search docs "$LIB" "$TOPIC" 2>&1); then
   case $? in
     1) echo "no docs found";;
     2) echo "API problem; retry later";;
