@@ -1,0 +1,100 @@
+# iac-diagram
+
+An editable draw.io architecture diagram of a Terraform, OpenTofu or Terragrunt codebase,
+drawn from the code itself. No state, no plan, no cloud credentials.
+
+![A Contoso landing zone drawn at unit level: governance, management, connectivity and workload bands, with arrows where one unit's output feeds another's input](images/example-unit.webp)
+
+*The fixture estate in `scripts/tests/fixtures/azure-lz`, at unit level. The DNS unit uses a
+remote AVM module, so it is faded and classified from its source string. The dashed lines are
+order-only dependencies.*
+
+## Why
+
+Architects draw landing zones by hand in draw.io, and the picture drifts from the code on the
+first change. Tools that draw from a plan or from state need credentials and show what is
+deployed, not what is designed. `terraform graph` shows every variable and local, which is
+unreadable as an architecture picture.
+
+This skill draws from the HCL, through [tgreach](https://github.com/kevin-burns/tgreach),
+which already builds the dependency graph across Terragrunt units and follows each output to
+the inputs that read it. The skill only decides how the graph looks.
+
+## How it works
+
+```
+tgreach graph --json   (Go, separate repo: the facts)
+        |
+read      graph JSON -> plain model                      the only code that knows the JSON
+classify  resource type / module source -> service, band  data-driven: packs/<cloud>.json
+select    what is worth drawing; glue passed through
+layout    bands -> coordinates
+emit      -> draw.io XML                                 the only code that knows draw.io
+        |
+draw.io CLI: orthogonal routing, PNG/SVG/PDF export
+```
+
+- **Cloud knowledge is data.** `scripts/packs/azure.json` maps resource types and AVM module
+  names to a service, an icon and a band. A new service or a new cloud is a pack edit plus
+  its tests.
+- **Icons are looked up, never guessed.** Every icon URL was found in draw.io's own azure2
+  library and is probed by a network test, with a made-up URL as the negative control.
+- **Bands** follow Microsoft's
+  [Azure landing zone reference architecture](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/).
+  A unit's band comes from its directory name first (`workloads/app1/network` is a workload,
+  though a virtual network alone would not say so), then from its highest-ranked resource.
+- **Uncertainty stays visible.** Units tgreach could not read are faded. Order-only links,
+  widened links and any line touching a faded box are dashed. All are listed under the diagram
+  and on stderr.
+- **Containment is nesting.** Subnets are listed on their virtual network's box rather than
+  drawn as arrows, which was the largest source of clutter in the first render review.
+- **Deterministic.** The same graph gives byte-identical XML, which is what the golden tests check.
+
+## Use
+
+```bash
+tgreach graph --live live --json > graph.json
+python3 scripts/diagram.py graph.json -o architecture.drawio --title "Contoso landing zone"
+drawio -x -f xml --layout '[{"layout":"orthogonalEdge"}]' -o routed.drawio architecture.drawio
+drawio -x -f png -e -b 10 -o architecture.drawio.png routed.drawio
+```
+
+`--level resource` draws the resources inside each unit. Full usage, the meaning of every
+line style and the stated boundaries are in [SKILL.md](SKILL.md).
+
+## Requirements
+
+- [tgreach](https://github.com/kevin-burns/tgreach) v0.2.0 or later (`brew install kevin-burns/tap/tgreach`)
+- Python 3.10+, standard library only
+- [draw.io desktop](https://www.drawio.com) for routing and export. Icons are referenced by URL on
+  app.diagrams.net, so opening the file needs that host reachable
+
+## Limits
+
+- **Azure only** in this version. AWS and GCP packs are planned; their band conventions must
+  be sourced and their icons probed before they ship. One cloud per diagram.
+- What is deployed, drift, and links made by name lookups or external code do not show:
+  tgreach does not model them, so nothing here can draw them.
+- Inside a remote module nothing is visible unless tgreach is given a local clone with
+  `--source-map`.
+
+## Tests
+
+```bash
+cd scripts && python3 -m unittest discover -s tests
+IACDIAGRAM_NETWORK=1 python3 -m unittest discover -s tests   # also probe every icon URL
+```
+
+The fixture estate was written for these tests. Its graph JSON is committed, so the suite runs
+without tgreach. When tgreach is installed, one test re-exports the graph and checks it is
+still current.
+
+## Credit
+
+Thomas Thornton's
+[Azure Diagram Agent Skill with Draw.io MCP](https://thomasthornton.cloud/azure-diagram-agent-skill-with-draw-io-mcp/)
+seeded several ideas: check that every icon resolves, keep the bands few, and apply
+cloud-specific rules only when that cloud is present. No code was taken from it. That repository
+has no licence, so it was read for ideas only.
+
+MIT.
