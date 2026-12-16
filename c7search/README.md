@@ -13,8 +13,7 @@ Payload goes to **stdout**, status messages to **stderr**, so stdout pipes strai
 model context without filtering.
 
 ```bash
-LIB=$(c7search resolve --library-name "next.js" "app router middleware" \
-        --json --limit 1 | jq -r '.[0].id')
+LIB=$(c7search resolve next.js "app router middleware" --json --limit 1 | jq -r '.[0].id')
 c7search docs "$LIB" "middleware"
 ```
 
@@ -29,12 +28,12 @@ generating code against a library whose surface may have moved.
 - **It does not verify that the docs are right.** Context7 indexes what a project
   publishes. If upstream docs are wrong or stale, so is this.
 - **It does not run or test the code it returns.** Snippets are illustrative.
-- **`ask` is deliberately discouraged.** It does resolve-and-fetch in one shot over
-  free-form search, ranking the *entire query string*, so incidental keywords drag it to
-  the wrong library. Measured misses: a query mentioning "mock" resolved to a
-  mock-testing library, "plugins" to a plugins SDK, and "register a tool in fastmcp" to a
-  Go dependency-injection library. Resolve by library **name** instead, then pass the
-  question to `docs`. [`SKILL.md`](./SKILL.md) has the detail.
+- **It does not guess the library well.** `ask` without `--library <name>` guesses the
+  library name from the question, and incidental keywords drag it to the wrong library.
+  Measured misses before v0.4.0: a query mentioning "mock" resolved to a mock-testing
+  library, "plugins" to a plugins SDK, and "register a tool in fastmcp" to a Go
+  dependency-injection library. Always give the library name, to `resolve` or to
+  `ask --library`. [`SKILL.md`](./SKILL.md) has the detail.
 
 ## Requirements
 
