@@ -137,11 +137,13 @@ them on a dense estate, and `--level unit` is the cure for a resource diagram th
 - **Guess an icon.** Every icon in a pack was looked up in draw.io's library and probed;
   an unknown type gets a plain box with its type name, never a lookalike icon. Google Cloud
   has two sources: 11 of its 36 services use draw.io's named `mxgraph.gcp3.*` product shapes, and
-  18 more (15 distinct icons) are embedded SVGs from draw.io's own `gcpicons` library, kept in
+  16 more (14 distinct icons) are embedded SVGs from draw.io's own `gcpicons` library, kept in
   `scripts/packs/icons/gcp-icons.json` with the pinned upstream commit and checked against it
-  by the network test. The other 7 (Cloud Identity group, Organization policy, VPC peering,
-  Secret Manager, Service account, Subnetwork, VPC Service Controls) have no matching icon in either
-  library and are drawn as plain boxes named for the service.
+  by the network test. The other 9 are drawn as plain boxes named for the service: 7 (Cloud
+  Identity group, Organization policy, VPC peering, Secret Manager, Service account, Subnetwork,
+  VPC Service Controls) have no matching icon in either library, and Folder and Project are
+  plain by choice, because the only candidate, the Cloud Resource Manager icon, misreads as a
+  person.
 - **Draw uncertainty as fact.** Unreadable units, opaque modules and widened links are faded
   or dashed, and listed under the diagram.
 

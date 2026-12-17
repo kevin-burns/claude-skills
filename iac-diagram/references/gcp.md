@@ -22,7 +22,7 @@ The bands match Google's landing-zone elements, not its folder or stage layout. 
 - **No bootstrap band.** The example foundation's 0-bootstrap stage (seed project, CI/CD project, state bucket, pipeline service accounts) has no band; a unit like that takes its band from its directory (`bootstrap` is a governance keyword) or the default.
 - **Six moves applied from the research**: `secret_manager` to security; `vpc_network`, `subnetwork`, `firewall`, `cloud_router` (including NAT) and `peering` to connectivity.
 - Exceptions Google documents (peering and floating projects that own a VPC in a service project; per-workload Secret Manager) are resolved by the unit's directory, not by the service default.
-- **Icons.** 11 services use draw.io's `mxgraph.gcp3.*` stencils; 18 use SVGs embedded from draw.io's `gcpicons` library (`scripts/packs/icons/gcp-icons.json`). Seven have no matching icon. The stencil is kept wherever both exist: it is the current Google style and the older library images do not render better.
+- **Icons.** 11 services use draw.io's `mxgraph.gcp3.*` stencils; 16 use SVGs embedded from draw.io's `gcpicons` library (`scripts/packs/icons/gcp-icons.json`). Nine are plain boxes: seven have no matching icon, and Folder and Project are plain by choice (the Cloud Resource Manager icon reads as a person). The stencil is kept wherever both exist: it is the current Google style and the older library images do not render better.
 
 ## Services
 

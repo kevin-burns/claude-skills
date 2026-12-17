@@ -87,10 +87,12 @@ line style and the stated boundaries are in [SKILL.md](SKILL.md).
 
 - **One cloud per diagram.** An estate that mixes clouds is refused with the count per cloud;
   `--cloud` draws one and lists what it left out.
-- **Seven Google Cloud services have no icon.** Of the pack's 36 Google Cloud services, 11 use
-  draw.io's `mxgraph.gcp3.*` shapes and 18 use embedded SVGs from draw.io's `gcpicons` library
-  (the file is larger for it); the other 7 (Cloud Identity group, Organization policy, VPC peering,
-  Secret Manager, Service account, Subnetwork, VPC Service Controls) are plain boxes. AWS and
+- **Nine Google Cloud services have no icon.** Of the pack's 36 Google Cloud services, 11 use
+  draw.io's `mxgraph.gcp3.*` shapes and 16 use embedded SVGs from draw.io's `gcpicons` library
+  (the file is larger for it); the other 9 are plain boxes. Seven (Cloud Identity group,
+  Organization policy, VPC peering, Secret Manager, Service account, Subnetwork, VPC Service
+  Controls) have no matching icon; Folder and Project are plain by choice, because the Cloud
+  Resource Manager icon reads as a person. AWS and
   Google Cloud packs cover common resource types, not the whole provider: a type not in the pack
   is drawn as a plain box and listed.
 - **Band placement follows the cited guidance only where it names the resource.** The rest is
