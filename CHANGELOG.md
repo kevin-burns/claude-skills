@@ -11,6 +11,30 @@ Dates are the date the work landed on `main`.
 
 ---
 
+## 2026-12-17
+
+### Added — `iac-diagram` draws AWS and Google Cloud estates, and keeps lines off frame titles
+
+`iac-diagram` was Azure only. It now has an AWS pack and a Google Cloud pack, chosen by the
+resource-type prefix (`aws_`, `google_`; `azurerm_` and `azapi_` stay Azure). AWS units go into
+bands taken from AWS's recommended organizational units (organization and governance, Security,
+Infrastructure, Workloads); Google Cloud units into bands taken from Google's landing zone
+elements (resource hierarchy and policy, identity, security controls, monitoring and logging,
+network, workloads). Both sources are cited in the pack. AWS and Google Cloud icons are draw.io's
+built-in shapes, every name looked up in draw.io's shape index and probed, with an invented name
+as the negative control. An estate that mixes clouds is still refused, now naming the count per
+cloud; `--cloud` draws one and lists what it left out.
+
+Also fixed: the router no longer draws lines through the titles of the dashed unit frames. Each
+title is now its own text cell, which draw.io's `orthogonalEdge` router treats as an obstacle.
+
+**What it won't do:** guess an icon. The Google Cloud pack has icons for ten products only (the
+other Google Cloud icons in draw.io are embedded images or generic glyphs); every other Google
+Cloud service is classified into its band and drawn as a plain box named for the service. Which
+service sits in which band is the pack's choice, as the guidance names the groupings but not the
+resource types. The AWS and Google Cloud packs cover common types, not the whole provider; a type
+not in a pack is drawn as a plain box and listed.
+
 ## 2026-12-16
 
 ### Added — `iac-diagram`, an editable architecture diagram drawn from the IaC itself

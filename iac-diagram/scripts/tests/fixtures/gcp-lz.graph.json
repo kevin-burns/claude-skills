@@ -1,0 +1,1308 @@
+{
+  "schema_version": 1,
+  "tgreach_version": "v0.2.0",
+  "input": "live",
+  "level": "node",
+  "units": [
+    {
+      "name": "governance/org-policy",
+      "readable": true,
+      "source": "../../../modules/org-policy",
+      "source_dir": "../modules/org-policy"
+    },
+    {
+      "name": "logging/sinks",
+      "readable": true,
+      "source": "../../../modules/sinks",
+      "source_dir": "../modules/sinks"
+    },
+    {
+      "name": "network/shared-vpc",
+      "readable": true,
+      "source": "../../../modules/shared-vpc",
+      "source_dir": "../modules/shared-vpc"
+    },
+    {
+      "name": "security/kms",
+      "readable": true,
+      "source": "../../../modules/kms",
+      "source_dir": "../modules/kms"
+    },
+    {
+      "name": "security/scc",
+      "readable": true,
+      "source": "../../../modules/scc",
+      "source_dir": "../modules/scc"
+    },
+    {
+      "name": "workloads/app1/data",
+      "readable": true,
+      "source": "../../../../modules/data",
+      "source_dir": "../modules/data"
+    },
+    {
+      "name": "workloads/app1/gke",
+      "readable": true,
+      "source": "../../../../modules/gke",
+      "source_dir": "../modules/gke"
+    }
+  ],
+  "unit_dependencies": [
+    {
+      "dependent": "logging/sinks",
+      "dependency": "security/kms",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/data",
+      "dependency": "network/shared-vpc",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/data",
+      "dependency": "security/kms",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/gke",
+      "dependency": "network/shared-vpc",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/gke",
+      "dependency": "security/kms",
+      "ordering_only": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "governance/org-policy:google_folder.workloads",
+      "unit": "governance/org-policy",
+      "module": "",
+      "ref": "google_folder.workloads",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/org-policy/main.tf:2",
+      "type": "google_folder",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "governance/org-policy:google_folder_iam_member.viewer",
+      "unit": "governance/org-policy",
+      "module": "",
+      "ref": "google_folder_iam_member.viewer",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/org-policy/main.tf:15",
+      "type": "google_folder_iam_member",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "governance/org-policy:google_org_policy_policy.no_external_ip",
+      "unit": "governance/org-policy",
+      "module": "",
+      "ref": "google_org_policy_policy.no_external_ip",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/org-policy/main.tf:6",
+      "type": "google_org_policy_policy",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "governance/org-policy:terragrunt.local.region",
+      "unit": "governance/org-policy",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "governance/org-policy:terragrunt.other-channels",
+      "unit": "governance/org-policy",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "governance/org-policy"
+    },
+    {
+      "id": "governance/org-policy:terragrunt.terraform.source",
+      "unit": "governance/org-policy",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "governance/org-policy/terragrunt.hcl:5"
+    },
+    {
+      "id": "governance/org-policy:var.region",
+      "unit": "governance/org-policy",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/org-policy/main.tf:1"
+    },
+    {
+      "id": "logging/sinks:google_logging_organization_sink.audit",
+      "unit": "logging/sinks",
+      "module": "",
+      "ref": "google_logging_organization_sink.audit",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/sinks/main.tf:10",
+      "type": "google_logging_organization_sink",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "logging/sinks:google_monitoring_notification_channel.ops",
+      "unit": "logging/sinks",
+      "module": "",
+      "ref": "google_monitoring_notification_channel.ops",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/sinks/main.tf:15",
+      "type": "google_monitoring_notification_channel",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "logging/sinks:google_storage_bucket.audit",
+      "unit": "logging/sinks",
+      "module": "",
+      "ref": "google_storage_bucket.audit",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/sinks/main.tf:3",
+      "type": "google_storage_bucket",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "logging/sinks:terragrunt.dependency.kms",
+      "unit": "logging/sinks",
+      "module": "terragrunt",
+      "ref": "dependency.kms",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "logging/sinks/terragrunt.hcl:6"
+    },
+    {
+      "id": "logging/sinks:terragrunt.local.region",
+      "unit": "logging/sinks",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "logging/sinks:terragrunt.other-channels",
+      "unit": "logging/sinks",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "logging/sinks"
+    },
+    {
+      "id": "logging/sinks:terragrunt.terraform.source",
+      "unit": "logging/sinks",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "logging/sinks/terragrunt.hcl:5"
+    },
+    {
+      "id": "logging/sinks:var.kms_key_id",
+      "unit": "logging/sinks",
+      "module": "",
+      "ref": "var.kms_key_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/sinks/main.tf:2"
+    },
+    {
+      "id": "logging/sinks:var.region",
+      "unit": "logging/sinks",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/sinks/main.tf:1"
+    },
+    {
+      "id": "network/shared-vpc:google_compute_network.shared",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "google_compute_network.shared",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:2",
+      "type": "google_compute_network",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "network/shared-vpc:google_compute_router.edge",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "google_compute_router.edge",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:18",
+      "type": "google_compute_router",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "network/shared-vpc:google_compute_router_nat.edge",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "google_compute_router_nat.edge",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:23",
+      "type": "google_compute_router_nat",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "network/shared-vpc:google_compute_subnetwork.data",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "google_compute_subnetwork.data",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:12",
+      "type": "google_compute_subnetwork",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "network/shared-vpc:google_compute_subnetwork.gke",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "google_compute_subnetwork.gke",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:6",
+      "type": "google_compute_subnetwork",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "network/shared-vpc:output.network_id",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "output.network_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:30"
+    },
+    {
+      "id": "network/shared-vpc:output.subnetwork_id",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "output.subnetwork_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:31"
+    },
+    {
+      "id": "network/shared-vpc:terragrunt.local.region",
+      "unit": "network/shared-vpc",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "network/shared-vpc:terragrunt.other-channels",
+      "unit": "network/shared-vpc",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "network/shared-vpc"
+    },
+    {
+      "id": "network/shared-vpc:terragrunt.terraform.source",
+      "unit": "network/shared-vpc",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "network/shared-vpc/terragrunt.hcl:5"
+    },
+    {
+      "id": "network/shared-vpc:var.region",
+      "unit": "network/shared-vpc",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/shared-vpc/main.tf:1"
+    },
+    {
+      "id": "security/kms:google_kms_crypto_key.data",
+      "unit": "security/kms",
+      "module": "",
+      "ref": "google_kms_crypto_key.data",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/kms/main.tf:6",
+      "type": "google_kms_crypto_key",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "security/kms:google_kms_key_ring.platform",
+      "unit": "security/kms",
+      "module": "",
+      "ref": "google_kms_key_ring.platform",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/kms/main.tf:2",
+      "type": "google_kms_key_ring",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "security/kms:output.key_id",
+      "unit": "security/kms",
+      "module": "",
+      "ref": "output.key_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/kms/main.tf:10"
+    },
+    {
+      "id": "security/kms:terragrunt.local.region",
+      "unit": "security/kms",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "security/kms:terragrunt.other-channels",
+      "unit": "security/kms",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/kms"
+    },
+    {
+      "id": "security/kms:terragrunt.terraform.source",
+      "unit": "security/kms",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/kms/terragrunt.hcl:5"
+    },
+    {
+      "id": "security/kms:var.region",
+      "unit": "security/kms",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/kms/main.tf:1"
+    },
+    {
+      "id": "security/scc:google_scc_notification_config.findings",
+      "unit": "security/scc",
+      "module": "",
+      "ref": "google_scc_notification_config.findings",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/scc/main.tf:2",
+      "type": "google_scc_notification_config",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "security/scc:terragrunt.local.region",
+      "unit": "security/scc",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "security/scc:terragrunt.other-channels",
+      "unit": "security/scc",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/scc"
+    },
+    {
+      "id": "security/scc:terragrunt.terraform.source",
+      "unit": "security/scc",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/scc/terragrunt.hcl:5"
+    },
+    {
+      "id": "security/scc:var.region",
+      "unit": "security/scc",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/scc/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/data:google_bigquery_dataset.analytics",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "google_bigquery_dataset.analytics",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:16",
+      "type": "google_bigquery_dataset",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "workloads/app1/data:google_pubsub_topic.events",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "google_pubsub_topic.events",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:20",
+      "type": "google_pubsub_topic",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "workloads/app1/data:google_sql_database_instance.this",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "google_sql_database_instance.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:4",
+      "type": "google_sql_database_instance",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.dependency.kms",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "dependency.kms",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data/terragrunt.hcl:7"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.dependency.vpc",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "dependency.vpc",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.local.region",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.other-channels",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.terraform.source",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/data:var.kms_key_id",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "var.kms_key_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:3"
+    },
+    {
+      "id": "workloads/app1/data:var.network",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "var.network",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:2"
+    },
+    {
+      "id": "workloads/app1/data:var.region",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/gke:google_container_cluster.this",
+      "unit": "workloads/app1/gke",
+      "module": "",
+      "ref": "google_container_cluster.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/gke/main.tf:8",
+      "type": "google_container_cluster",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "workloads/app1/gke:google_container_node_pool.system",
+      "unit": "workloads/app1/gke",
+      "module": "",
+      "ref": "google_container_node_pool.system",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/gke/main.tf:20",
+      "type": "google_container_node_pool",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "workloads/app1/gke:google_service_account.nodes",
+      "unit": "workloads/app1/gke",
+      "module": "",
+      "ref": "google_service_account.nodes",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/gke/main.tf:5",
+      "type": "google_service_account",
+      "provider_prefix": "google"
+    },
+    {
+      "id": "workloads/app1/gke:terragrunt.dependency.kms",
+      "unit": "workloads/app1/gke",
+      "module": "terragrunt",
+      "ref": "dependency.kms",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/gke/terragrunt.hcl:7"
+    },
+    {
+      "id": "workloads/app1/gke:terragrunt.dependency.vpc",
+      "unit": "workloads/app1/gke",
+      "module": "terragrunt",
+      "ref": "dependency.vpc",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/gke/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/gke:terragrunt.local.region",
+      "unit": "workloads/app1/gke",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/gke:terragrunt.other-channels",
+      "unit": "workloads/app1/gke",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/gke"
+    },
+    {
+      "id": "workloads/app1/gke:terragrunt.terraform.source",
+      "unit": "workloads/app1/gke",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/gke/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/gke:var.kms_key_id",
+      "unit": "workloads/app1/gke",
+      "module": "",
+      "ref": "var.kms_key_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/gke/main.tf:4"
+    },
+    {
+      "id": "workloads/app1/gke:var.network",
+      "unit": "workloads/app1/gke",
+      "module": "",
+      "ref": "var.network",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/gke/main.tf:2"
+    },
+    {
+      "id": "workloads/app1/gke:var.region",
+      "unit": "workloads/app1/gke",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/gke/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/gke:var.subnetwork",
+      "unit": "workloads/app1/gke",
+      "module": "",
+      "ref": "var.subnetwork",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/gke/main.tf:3"
+    }
+  ],
+  "edges": [
+    {
+      "dependency": "governance/org-policy:google_folder.workloads",
+      "dependent": "governance/org-policy:google_folder_iam_member.viewer",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "governance/org-policy:google_folder.workloads",
+      "dependent": "governance/org-policy:google_org_policy_policy.no_external_ip",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "governance/org-policy:terragrunt.local.region",
+      "dependent": "governance/org-policy:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "governance/org-policy:terragrunt.terraform.source",
+      "dependent": "governance/org-policy:google_folder.workloads",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "governance/org-policy:terragrunt.terraform.source",
+      "dependent": "governance/org-policy:google_folder_iam_member.viewer",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "governance/org-policy:terragrunt.terraform.source",
+      "dependent": "governance/org-policy:google_org_policy_policy.no_external_ip",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "governance/org-policy:terragrunt.terraform.source",
+      "dependent": "governance/org-policy:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:google_storage_bucket.audit",
+      "dependent": "logging/sinks:google_logging_organization_sink.audit",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:terragrunt.dependency.kms",
+      "dependent": "logging/sinks:var.kms_key_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:terragrunt.local.region",
+      "dependent": "logging/sinks:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:terragrunt.terraform.source",
+      "dependent": "logging/sinks:google_logging_organization_sink.audit",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:terragrunt.terraform.source",
+      "dependent": "logging/sinks:google_monitoring_notification_channel.ops",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:terragrunt.terraform.source",
+      "dependent": "logging/sinks:google_storage_bucket.audit",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:terragrunt.terraform.source",
+      "dependent": "logging/sinks:var.kms_key_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:terragrunt.terraform.source",
+      "dependent": "logging/sinks:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:var.kms_key_id",
+      "dependent": "logging/sinks:google_storage_bucket.audit",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "logging/sinks:var.region",
+      "dependent": "logging/sinks:google_storage_bucket.audit",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:google_compute_network.shared",
+      "dependent": "network/shared-vpc:google_compute_router.edge",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:google_compute_network.shared",
+      "dependent": "network/shared-vpc:google_compute_subnetwork.data",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:google_compute_network.shared",
+      "dependent": "network/shared-vpc:google_compute_subnetwork.gke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:google_compute_network.shared",
+      "dependent": "network/shared-vpc:output.network_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:google_compute_router.edge",
+      "dependent": "network/shared-vpc:google_compute_router_nat.edge",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:google_compute_subnetwork.gke",
+      "dependent": "network/shared-vpc:output.subnetwork_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:output.network_id",
+      "dependent": "workloads/app1/data:var.network",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:output.network_id",
+      "dependent": "workloads/app1/gke:var.network",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:output.subnetwork_id",
+      "dependent": "workloads/app1/gke:var.subnetwork",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.local.region",
+      "dependent": "network/shared-vpc:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:google_compute_network.shared",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:google_compute_router.edge",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:google_compute_router_nat.edge",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:google_compute_subnetwork.data",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:google_compute_subnetwork.gke",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:output.network_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:output.subnetwork_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:terragrunt.terraform.source",
+      "dependent": "network/shared-vpc:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:var.region",
+      "dependent": "network/shared-vpc:google_compute_router.edge",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:var.region",
+      "dependent": "network/shared-vpc:google_compute_router_nat.edge",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:var.region",
+      "dependent": "network/shared-vpc:google_compute_subnetwork.data",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/shared-vpc:var.region",
+      "dependent": "network/shared-vpc:google_compute_subnetwork.gke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/kms:google_kms_crypto_key.data",
+      "dependent": "security/kms:output.key_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/kms:google_kms_key_ring.platform",
+      "dependent": "security/kms:google_kms_crypto_key.data",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/kms:output.key_id",
+      "dependent": "logging/sinks:var.kms_key_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/kms:output.key_id",
+      "dependent": "workloads/app1/data:var.kms_key_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/kms:output.key_id",
+      "dependent": "workloads/app1/gke:var.kms_key_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/kms:terragrunt.local.region",
+      "dependent": "security/kms:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/kms:terragrunt.terraform.source",
+      "dependent": "security/kms:google_kms_crypto_key.data",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/kms:terragrunt.terraform.source",
+      "dependent": "security/kms:google_kms_key_ring.platform",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/kms:terragrunt.terraform.source",
+      "dependent": "security/kms:output.key_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/kms:terragrunt.terraform.source",
+      "dependent": "security/kms:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/kms:var.region",
+      "dependent": "security/kms:google_kms_key_ring.platform",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/scc:terragrunt.local.region",
+      "dependent": "security/scc:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/scc:terragrunt.terraform.source",
+      "dependent": "security/scc:google_scc_notification_config.findings",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/scc:terragrunt.terraform.source",
+      "dependent": "security/scc:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.dependency.kms",
+      "dependent": "workloads/app1/data:var.kms_key_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.dependency.vpc",
+      "dependent": "workloads/app1/data:var.network",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.local.region",
+      "dependent": "workloads/app1/data:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:google_bigquery_dataset.analytics",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:google_pubsub_topic.events",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:google_sql_database_instance.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:var.kms_key_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:var.network",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:var.kms_key_id",
+      "dependent": "workloads/app1/data:google_sql_database_instance.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:var.network",
+      "dependent": "workloads/app1/data:google_sql_database_instance.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:var.region",
+      "dependent": "workloads/app1/data:google_bigquery_dataset.analytics",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:var.region",
+      "dependent": "workloads/app1/data:google_sql_database_instance.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:google_container_cluster.this",
+      "dependent": "workloads/app1/gke:google_container_node_pool.system",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:google_service_account.nodes",
+      "dependent": "workloads/app1/gke:google_container_node_pool.system",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.dependency.kms",
+      "dependent": "workloads/app1/gke:var.kms_key_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.dependency.vpc",
+      "dependent": "workloads/app1/gke:var.network",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.dependency.vpc",
+      "dependent": "workloads/app1/gke:var.subnetwork",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.local.region",
+      "dependent": "workloads/app1/gke:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.terraform.source",
+      "dependent": "workloads/app1/gke:google_container_cluster.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.terraform.source",
+      "dependent": "workloads/app1/gke:google_container_node_pool.system",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.terraform.source",
+      "dependent": "workloads/app1/gke:google_service_account.nodes",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.terraform.source",
+      "dependent": "workloads/app1/gke:var.kms_key_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.terraform.source",
+      "dependent": "workloads/app1/gke:var.network",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.terraform.source",
+      "dependent": "workloads/app1/gke:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:terragrunt.terraform.source",
+      "dependent": "workloads/app1/gke:var.subnetwork",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:var.kms_key_id",
+      "dependent": "workloads/app1/gke:google_container_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:var.network",
+      "dependent": "workloads/app1/gke:google_container_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:var.region",
+      "dependent": "workloads/app1/gke:google_container_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:var.region",
+      "dependent": "workloads/app1/gke:google_container_node_pool.system",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/gke:var.subnetwork",
+      "dependent": "workloads/app1/gke:google_container_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    }
+  ],
+  "widenings": [
+    {
+      "at": "governance/org-policy:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 4
+    },
+    {
+      "at": "logging/sinks:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 5
+    },
+    {
+      "at": "network/shared-vpc:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 8
+    },
+    {
+      "at": "security/kms:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 4
+    },
+    {
+      "at": "security/scc:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 2
+    },
+    {
+      "at": "workloads/app1/data:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 6
+    },
+    {
+      "at": "workloads/app1/gke:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 7
+    }
+  ],
+  "unresolved": [],
+  "unreadable_units": [],
+  "not_read": [],
+  "advisory": "advisory: value-coupled references, external code and drift are not modelled"
+}

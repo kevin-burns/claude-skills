@@ -1,7 +1,7 @@
 ---
 name: iac-diagram
 description: >-
-  Draw an editable draw.io architecture diagram of an existing Terraform, OpenTofu or Terragrunt codebase from the code itself: tgreach reads the HCL, this skill places each unit or resource in landing-zone bands with official cloud icons and draws the real output-to-input links, marking what could not be read. No state, plan or cloud credentials. Use when asked to draw, diagram or visualise the architecture of an IaC repo, landing zone or Terragrunt tree. Azure in this version. A flowchart or a diagram from a description is drawio or excalidraw-diagram.
+  Draw an editable draw.io architecture diagram of an existing Terraform, OpenTofu or Terragrunt codebase from the code itself: tgreach reads the HCL, this skill places each unit or resource in landing-zone bands with official cloud icons and draws the real output-to-input links, marking what could not be read. No state, plan or cloud credentials. Use when asked to draw, diagram or visualise the architecture of an IaC repo, landing zone or Terragrunt tree. Azure, AWS and GCP. A flowchart or a diagram from a description is drawio or excalidraw-diagram.
 license: MIT
 ---
 
@@ -23,12 +23,18 @@ Two tools, split on purpose:
   <https://github.com/kevin-burns/tgreach/releases>. Check with `tgreach version`.
 - Python 3.10+ (`uv run python` or `python3`).
 - The draw.io desktop app, only for routing and PNG/SVG/PDF export (see the `drawio` skill for
-  where its CLI lives on each platform). Icons are draw.io's own azure2 library, referenced by
-  URL on app.diagrams.net, so opening or exporting the file needs that host reachable.
+  where its CLI lives on each platform). Azure icons are draw.io's azure2 library, referenced by
+  URL on app.diagrams.net, so opening or exporting the file needs that host reachable. AWS and
+  Google Cloud icons are draw.io's built-in shapes (`mxgraph.aws4.*`, `mxgraph.gcp3.*`), named in
+  the file, not fetched by URL.
 
-**Azure is the only cloud pack in this version.** An AWS or GCP estate is refused with a
-message that names the clouds found; say so rather than drawing it with Azure bands. One
-cloud per diagram.
+**Three cloud packs: Azure, AWS and Google Cloud.** The pack is chosen by the resource-type
+prefix (`azurerm_`, `azapi_`, `azuread_`, `azuredevops_` for Azure; `aws_`; `google_`), and by the module
+source for units that were not read. **One cloud per diagram.** An estate that mixes clouds
+is refused with the count per cloud (`aws (12), gcp (3)`); pick one with `--cloud` and the other
+cloud's resources are left out and listed, never drawn with the wrong bands. Say so rather than
+choosing silently. A provider with no pack (`oci_`, say) is refused with its name; `random`,
+`tls` and the like do not count as a cloud.
 
 ## Run it
 
@@ -51,7 +57,7 @@ iacd graph.json -o architecture.drawio --title "Contoso landing zone"
 | `--level resource` | resources inside a frame per unit; the default for a single root module |
 | `--landscape` | the bands side by side as columns, wider than tall: **use it for a slide or deck**. Without it the bands stack, for a document page |
 | `--title` | the title cell (default: `Architecture`; never a directory name, which could leak a client or user name) |
-| `--cloud azure` | use this pack even when another cloud's resources are present |
+| `--cloud azure\|aws\|gcp` | use this pack even when another cloud's resources are present |
 
 Units whose module is remote (a registry or AVM source) are drawn from their `source` string
 and faded. To draw their contents, give tgreach a local clone with `--source-map`, using the
@@ -69,7 +75,7 @@ export asked for at resource level), 2 usage.
   `default`). A unit in the wrong band is fixed by its directory name or by a pack edit, never
   by moving the box by hand and calling the file generated.
 - `note: not read: …`: units and files tgreach could not read. They are on the diagram, faded.
-- `note: not in the azure pack …`: resource types drawn as plain boxes. Each one is a pack
+- `note: not in the <cloud> pack …`: resource types drawn as plain boxes. Each one is a pack
   gap; list them for the user.
 - `not walked through …`: a shared value skipped to avoid a web of lines. Links through it
   are not drawn; say so if the user expected them.
@@ -85,8 +91,9 @@ drawio -x -f png -e -b 10 -o architecture.drawio.png routed.drawio
 ```
 
 `orthogonalEdge` is draw.io's libavoid router; a bare `--layout libavoid` is rejected (checked on
-32.8.8). The generator marks each label under an icon as an obstacle, so the router takes lines
-around the text, not through it. The titles of the dashed unit frames are not obstacles.
+32.8.8). The generator marks each label under an icon as an obstacle, and each unit frame's title
+is a separate text cell over the frame's head, so the router takes lines around both, not
+through them.
 
 **Do not rearrange the generated XML with a script of your own** to fit a slide: use
 `--landscape`. A hand-moved file cannot be regenerated, and a line can be lost on the way. If the
@@ -98,10 +105,13 @@ them on a dense estate, and `--level unit` is the cure for a resource diagram th
 
 ## What the picture means
 
-- **Bands** follow the Azure landing zone reference architecture (governance, management,
-  identity, connectivity, workload landing zones); the source is cited in `packs/azure.json`.
-  A unit's band comes from the first directory name that names one, then from its
-  highest-ranked resource, then the default.
+- **Bands** follow each cloud's own landing-zone guidance, cited in `packs/<cloud>.json`:
+  Azure's landing zone reference architecture (governance, management, identity, connectivity,
+  workload landing zones); AWS's recommended organizational units (organization and governance,
+  Security OU, Infrastructure OU, Workloads OU); Google Cloud's landing zone elements (resource
+  hierarchy and policy, identity, security controls, monitoring and logging, network, workloads
+  in service projects). A unit's band comes from the first directory name that names one, then
+  from its highest-ranked resource, then the default.
 - **Solid arrow**: an output feeds an input. The arrow points at the consumer.
 - **Dashed grey**: order only (`dependencies {}`, `skip_outputs`, an unreadable unit at unit
   level; `depends_on` or `replace_triggered_by` at resource level), or a link tgreach reached
@@ -123,11 +133,17 @@ them on a dense estate, and `--level unit` is the cure for a resource diagram th
   what is deployed. Drift does not show.
 - **Parse HCL.** Anything the diagram needs that the graph does not carry is a request to
   tgreach.
-- **Guess an icon.** Every style in a pack was looked up in draw.io's library and probed;
-  an unknown type gets a plain box with its type name, never a lookalike icon.
+- **Guess an icon.** Every icon in a pack was looked up in draw.io's library and probed;
+  an unknown type gets a plain box with its type name, never a lookalike icon. The Google Cloud
+  pack has icons for only ten products: the other Google Cloud icons in draw.io's index are
+  embedded images (which the pack does not use) or generic glyphs, so only those ten had a named
+  product shape. Every other Google Cloud service is classified into its band and drawn as a
+  plain box named for the service.
 - **Draw uncertainty as fact.** Unreadable units, opaque modules and widened links are faded
   or dashed, and listed under the diagram.
 
 Adding a service or a cloud is a pack edit: `scripts/packs/<cloud>.json`, then
 `IACDIAGRAM_NETWORK=1 python3 -m unittest discover -s tests` from `scripts/` to probe every
-icon URL (with a made-up URL as the negative control).
+icon (with a made-up one as the negative control): Azure icon URLs are fetched; AWS and Google
+Cloud shape names must appear, with their colour, in draw.io's own shape index. Find a name with
+the `drawio` plugin's `find-shapes.js "aws4 <service>"`, never from memory.

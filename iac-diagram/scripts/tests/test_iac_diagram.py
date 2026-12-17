@@ -2,9 +2,9 @@
 
     python3 -m unittest discover -s tests
 
-The fixture estate under fixtures/azure-lz was written for these tests. Its graph JSON is
-committed so the tests do not need tgreach; test_fixture_graph_is_current re-exports it when
-tgreach is installed. Regenerate goldens after an intended change with
+The fixture estates under fixtures/{azure,aws,gcp}-lz were written for these tests. Their graph
+JSON is committed so the tests do not need tgreach; test_fixture_graph_is_current re-exports them
+when tgreach is installed. Regenerate goldens after an intended change with
 IACDIAGRAM_UPDATE_GOLDEN=1 and look at the rendered PNG before committing them.
 """
 
@@ -18,6 +18,7 @@ import itertools
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -34,6 +35,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 FIX = HERE / "fixtures"
 GRAPH = FIX / "azure-lz.graph.json"
 TITLE = "Contoso landing zone"
+CLOUDS = ("azure", "aws", "gcp")  # each has a fixture estate: fixtures/<cloud>-lz
 
 
 def load_doc() -> dict:
@@ -44,14 +46,14 @@ def azure():
     return classify.load_pack("azure")
 
 
-def build_diagram(level: str):
-    g = read.load(str(GRAPH))
+def build_diagram(level: str, cloud: str = "azure"):
+    g = read.load(str(FIX / f"{cloud}-lz.graph.json"))
     build = selection.build_unit_level if level == "unit" else selection.build_resource_level
-    return build(g, azure(), TITLE)
+    return build(g, classify.load_pack(cloud), TITLE)
 
 
-def render(level: str, across: bool = False) -> str:
-    return emit_drawio.emit(layout.place(build_diagram(level), across=across))
+def render(level: str, across: bool = False, cloud: str = "azure") -> str:
+    return emit_drawio.emit(layout.place(build_diagram(level, cloud), across=across))
 
 
 def cells_of(xml_text: str) -> list[dict]:
@@ -64,6 +66,11 @@ def cells_of(xml_text: str) -> list[dict]:
 
 def style_map(style: str) -> dict[str, str]:
     return dict(kv.split("=", 1) for kv in style.split(";") if "=" in kv)
+
+
+def index_lists(styles: list[str], icon: str, color: str) -> bool:
+    """Does draw.io's shape index hold a style that draws this shape name in this color?"""
+    return any(f"={icon};" in st and re.search(rf"fillColor={color}(;|$)", st) for st in styles)
 
 
 def run_cli(*args: str) -> tuple[int, str]:
@@ -104,9 +111,15 @@ class PackTests(unittest.TestCase):
             with self.subTest(pack=pack.name):
                 self.assertIn(pack.default_band, pack.band_names)
                 for svc in pack.services.values():
-                    self.assertTrue(svc.icon.startswith(pack.icon_base), svc.key)
-                    self.assertNotIn("data:", svc.icon, svc.key)
-                    self.assertTrue(svc.icon.endswith(".svg"), svc.key)
+                    if svc.icon is None:
+                        self.assertEqual(svc.style, "", svc.key)
+                    else:
+                        self.assertTrue(svc.icon.startswith(pack.icon_base), svc.key)
+                        self.assertNotIn("data:", svc.icon, svc.key)
+                        self.assertTrue(svc.style, svc.key)
+                        self.assertNotIn("{", svc.style, svc.key)  # every template field was filled
+                        if pack.icon_base.startswith("https://"):
+                            self.assertTrue(svc.icon.endswith(".svg"), svc.key)
                     if svc.band:
                         self.assertIn(svc.band, pack.band_names, svc.key)
                 overlap = set(pack.by_type) & pack.hidden_types
@@ -118,13 +131,31 @@ class PackTests(unittest.TestCase):
         with self.assertRaisesRegex(classify.PackError, "in two services"):
             classify.Pack(doc)
 
+    def test_a_service_cannot_name_an_unknown_icon_form_or_omit_a_color(self):
+        doc = json.loads((classify.PACK_DIR / "aws.json").read_text())
+        doc["services"]["vpc"]["form"] = "nope"
+        with self.assertRaisesRegex(classify.PackError, "unknown icon form nope"):
+            classify.Pack(doc)
+        doc = json.loads((classify.PACK_DIR / "aws.json").read_text())
+        del doc["services"]["vpc"]["color"]
+        with self.assertRaisesRegex(classify.PackError, "needs a color"):
+            classify.Pack(doc)
+
+    def test_stencil_packs_draw_a_shape_and_azure_draws_an_image(self):
+        self.assertIn("image=https://app.diagrams.net/img/lib/azure2/", azure().services["firewall"].style)
+        self.assertIn("resIcon=mxgraph.aws4.eks;fillColor=#ED7100;", classify.load_pack("aws").services["eks"].style)
+        self.assertIn("shape=mxgraph.aws4.nat_gateway;", classify.load_pack("aws").services["nat_gateway"].style)
+        self.assertIn("shape=mxgraph.gcp3.gke;fillColor=#4285f4;", classify.load_pack("gcp").services["gke"].style)
+
     def test_band_sources_are_cited(self):
         for pack in classify.all_packs():
             doc = json.loads((classify.PACK_DIR / f"{pack.name}.json").read_text())
             self.assertTrue(doc["bands_source"]["url"].startswith("https://"), pack.name)
 
-    @unittest.skipUnless(os.environ.get("IACDIAGRAM_NETWORK") == "1", "set IACDIAGRAM_NETWORK=1 to probe icon URLs")
-    def test_every_icon_url_resolves_and_a_made_up_one_does_not(self):
+    @unittest.skipUnless(os.environ.get("IACDIAGRAM_NETWORK") == "1", "set IACDIAGRAM_NETWORK=1 to probe icons")
+    def test_every_icon_resolves_and_a_made_up_one_does_not(self):
+        """URL packs: HEAD every icon URL. Stencil packs: every (shape name, color) pair must appear in draw.io's
+        own shape index, the one behind its shape search, so no name is guessed."""
         def status(url):
             u = urllib.parse.urlsplit(url)
             conn = http.client.HTTPSConnection(u.hostname, timeout=20)
@@ -133,18 +164,56 @@ class PackTests(unittest.TestCase):
                 return conn.getresponse().status
             finally:
                 conn.close()
+
+        def index_styles(url):
+            u = urllib.parse.urlsplit(url)
+            conn = http.client.HTTPSConnection(u.hostname, timeout=60)
+            try:
+                conn.request("GET", u.path)
+                return [e["style"] for e in json.loads(conn.getresponse().read())]
+            finally:
+                conn.close()
+
         for pack in classify.all_packs():
-            self.assertEqual(status(pack.icon_base + "networking/Not_A_Real_Icon_x.svg"), 404, "negative control")
-            for svc in sorted({s.icon for s in pack.services.values()}):
-                with self.subTest(icon=svc):
-                    self.assertEqual(status(svc), 200)
+            doc = json.loads((classify.PACK_DIR / f"{pack.name}.json").read_text())
+            if pack.icon_base.startswith("https://"):
+                self.assertEqual(status(pack.icon_base + "networking/Not_A_Real_Icon_x.svg"), 404, "negative control")
+                for icon in sorted({s.icon for s in pack.services.values() if s.icon}):
+                    with self.subTest(icon=icon):
+                        self.assertEqual(status(icon), 200)
+                continue
+            styles = index_styles(doc["icon_index"])
+            self.assertGreater(len(styles), 1000)
+
+            self.assertFalse(index_lists(styles, pack.icon_base + "not_a_real_icon_x", "#4285f4"), "negative control")
+            for name, svc in sorted(pack.services.items()):
+                if svc.icon:
+                    with self.subTest(pack=pack.name, service=name):
+                        self.assertTrue(index_lists(styles, svc.icon, doc["services"][name]["color"]), svc.icon)
 
 
 class ClassifyTests(unittest.TestCase):
-    def test_detects_azure(self):
-        pack, votes = classify.detect_cloud(read.parse(load_doc()), classify.all_packs())
-        self.assertEqual(pack.name, "azure")
-        self.assertGreater(votes["azure"], 0)
+    def test_detects_each_cloud_from_its_resource_prefix(self):
+        for cloud in CLOUDS:
+            with self.subTest(cloud=cloud):
+                g = read.load(str(FIX / f"{cloud}-lz.graph.json"))
+                pack, votes = classify.detect_cloud(g, classify.all_packs())
+                self.assertEqual(pack.name, cloud)
+                self.assertEqual(set(votes), {cloud})
+
+    def test_prefixes_map_to_one_pack_each(self):
+        owner = {}
+        for pack in classify.all_packs():
+            for prefix in pack.providers:
+                self.assertNotIn(prefix, owner, f"{prefix} is claimed by two packs")
+                owner[prefix] = pack.name
+        self.assertEqual({p: owner[p] for p in ("azurerm", "azapi", "aws", "google")},
+                         {"azurerm": "azure", "azapi": "azure", "aws": "aws", "google": "gcp"})
+
+    def test_providers_without_a_pack_do_not_vote(self):
+        g = read.parse(synthetic([res("u1", "random_pet", "a"), res("u1", "aws_vpc", "v")], []))
+        pack, votes = classify.detect_cloud(g, classify.all_packs())
+        self.assertEqual((pack.name, dict(votes)), ("aws", {"aws": 1}))
 
     def test_shallowest_directory_wins(self):
         pack = azure()
@@ -340,33 +409,34 @@ class ShareableTests(unittest.TestCase):
 
 class OutputTests(unittest.TestCase):
     def test_golden_files(self):
-        for level, across in (("unit", False), ("resource", False), ("unit", True)):
-            with self.subTest(level=level, across=across):
-                golden = FIX / f"azure-lz.{level}{'-landscape' if across else ''}.drawio"
-                xml = render(level, across)
+        cases = [("azure", "unit", False), ("azure", "resource", False), ("azure", "unit", True),
+                 ("aws", "unit", False), ("aws", "resource", False),
+                 ("gcp", "unit", False), ("gcp", "resource", False)]
+        for cloud, level, across in cases:
+            with self.subTest(cloud=cloud, level=level, across=across):
+                golden = FIX / f"{cloud}-lz.{level}{'-landscape' if across else ''}.drawio"
+                xml = render(level, across, cloud)
                 if os.environ.get("IACDIAGRAM_UPDATE_GOLDEN") == "1":
                     golden.write_text(xml, encoding="utf-8")
                 self.assertEqual(xml, golden.read_text(encoding="utf-8"))
 
     def test_deterministic(self):
-        self.assertEqual(render("resource"), render("resource"))
+        for cloud in CLOUDS:
+            self.assertEqual(render("resource", cloud=cloud), render("resource", cloud=cloud))
 
     def test_xml_is_well_formed_and_every_edge_has_both_ends(self):
-        for level in ("unit", "resource"):
-            cells = []
-            parser = xml.parsers.expat.ParserCreate()
-            parser.StartElementHandler = lambda name, attrs, out=cells: name == "mxCell" and out.append(attrs)
-            parser.Parse(render(level), True)
+        for cloud, level in itertools.product(CLOUDS, ("unit", "resource")):
+            cells = cells_of(render(level, cloud=cloud))
             ids = {c["id"] for c in cells}
             edges = [c for c in cells if c.get("edge") == "1"]
-            self.assertTrue(edges)
+            self.assertTrue(edges, (cloud, level))
             for e in edges:
                 self.assertIn(e["source"], ids)
                 self.assertIn(e["target"], ids)
 
     def test_no_absolute_paths_in_output(self):
-        for level in ("unit", "resource"):
-            self.assertNotRegex(render(level), r"/Users/|/home/|[A-Z]:\\\\")
+        for cloud, level in itertools.product(CLOUDS, ("unit", "resource")):
+            self.assertNotRegex(render(level, cloud=cloud), r"/Users/|/home/|[A-Z]:\\\\")
 
 
 class LandscapeTests(unittest.TestCase):
@@ -422,10 +492,41 @@ class LandscapeTests(unittest.TestCase):
 class RoutingHintTests(unittest.TestCase):
     def test_icon_labels_are_routing_obstacles(self):
         # draw.io's libavoid router only steers around a label under an icon when labelPerimeter=1
-        for level in ("unit", "resource"):
-            icons = [style_map(c["style"]) for c in cells_of(render(level)) if c.get("style", "").startswith("image;")]
-            self.assertTrue(icons)
-            self.assertTrue(all(st.get("labelPerimeter") == "1" for st in icons))
+        for cloud, level in itertools.product(CLOUDS, ("unit", "resource")):
+            with self.subTest(cloud=cloud, level=level):
+                icons = [style_map(c["style"]) for c in cells_of(render(level, cloud=cloud))
+                         if "image" in style_map(c.get("style", "")) or "resIcon" in style_map(c.get("style", ""))
+                         or style_map(c.get("style", "")).get("shape", "").startswith("mxgraph.")]
+                self.assertTrue(icons)
+                self.assertTrue(all(st.get("labelPerimeter") == "1" for st in icons))
+
+    def test_a_frame_title_is_its_own_cell_so_the_router_avoids_it(self):
+        """A label on the frame cell is not an obstacle, and lines ran through the title. The frame carries no
+        value; a text cell over its head does, and lies inside the frame, above the icons."""
+        for cloud in CLOUDS:
+            with self.subTest(cloud=cloud):
+                placed = layout.place(build_diagram("resource", cloud))
+                cells = {c["id"]: c for c in cells_of(emit_drawio.emit(placed))}
+                titles = sorted(i for i in cells if i.startswith("gt"))
+                self.assertEqual(len(titles), len(placed.group_boxes))
+                for tid in titles:
+                    frame = cells["g" + tid[2:]]
+                    self.assertEqual(frame["value"], "")
+                    self.assertTrue(cells[tid]["style"].startswith("text;"))
+                    self.assertTrue(cells[tid]["value"])
+                icons = list(placed.node_boxes.values())
+                for g, box in placed.group_boxes.items():
+                    for b in icons:
+                        if box.x <= b.x < box.x + box.w and box.y <= b.y < box.y + box.h:
+                            self.assertGreaterEqual(b.y, box.y + layout.GROUP_HEAD, g)  # no icon under the title
+
+    def test_a_service_without_an_icon_is_a_plain_box_with_its_name(self):
+        d = build_diagram("resource", "gcp")
+        folder = next(n for n in d.nodes if n.service and n.service.key == "folder")
+        self.assertEqual(folder.label, "Folder")
+        plain = [c for c in cells_of(render("resource", cloud="gcp")) if c.get("value", "").startswith("<b>Folder")]
+        self.assertEqual(len(plain), 1)
+        self.assertTrue(plain[0]["style"].startswith("rounded=1;"))
 
 
 class CliTests(unittest.TestCase):
@@ -438,30 +539,38 @@ class CliTests(unittest.TestCase):
             self.assertIn("unit level, 8 boxes (1 not read)", err)
             self.assertIn("band governance (directory 'management-groups')", err)
 
-    def test_refuses_mixed_clouds(self):
+    def test_refuses_mixed_clouds_and_names_the_votes(self):
+        """One cloud per diagram. A mixed estate is refused, not drawn with one cloud's bands, and the
+        refusal names what it counted so the caller can pick with --cloud."""
         doc = load_doc()
         node = copy.deepcopy(next(n for n in doc["nodes"] if n.get("type") == "azurerm_firewall"))
         node.update(id="x:aws_vpc.main", ref="aws_vpc.main", type="aws_vpc", provider_prefix="aws")
         doc["nodes"].append(node)
-        fake = {"pack": "aws", "label": "AWS", "providers": ["aws"], "icon_base": "https://example.invalid/",
-                "bands_source": {"url": "https://example.invalid"},
-                "bands": [{"name": "w", "label": "W", "path_keywords": []}],
-                "default_band": "w", "services": {}}
         with tempfile.TemporaryDirectory() as tmp:
-            packs = pathlib.Path(tmp) / "packs"
-            shutil.copytree(classify.PACK_DIR, packs)
-            (packs / "aws.json").write_text(json.dumps(fake))
             g = pathlib.Path(tmp) / "g.json"
             g.write_text(json.dumps(doc))
-            old = classify.PACK_DIR
-            classify.PACK_DIR = packs
-            try:
-                code, err = run_cli(str(g), "-o", str(pathlib.Path(tmp) / "o.drawio"))
-            finally:
-                classify.PACK_DIR = old
+            code, err = run_cli(str(g), "-o", str(pathlib.Path(tmp) / "o.drawio"))
         self.assertEqual(code, 1)
         self.assertIn("more than one cloud", err)
+        self.assertRegex(err, r"azure \(\d+\), aws \(1\)")
         self.assertIn("--cloud", err)
+
+    def test_cloud_flag_draws_one_cloud_and_says_what_it_left_out(self):
+        nodes = [res("a/net", "aws_vpc", "x"), res("a/net", "aws_s3_bucket", "z"),
+                 res("b/net", "google_compute_network", "y")]
+        with tempfile.TemporaryDirectory() as tmp:
+            g, out = pathlib.Path(tmp) / "g.json", pathlib.Path(tmp) / "o.drawio"
+            g.write_text(json.dumps(synthetic(nodes, [])))
+            for cloud, left_out in (("aws", "google (1)"), ("gcp", "aws (2)")):
+                with self.subTest(cloud=cloud):
+                    code, err = run_cli(str(g), "-o", str(out), "--level", "resource", "--cloud", cloud)
+                    self.assertEqual(code, 0, err)
+                    self.assertIn(f"resources of other providers left out: {left_out}", err)
+            self.assertEqual(run_cli(str(g), "-o", str(out), "--cloud", "nope")[0], 1)
+
+    def test_azapi_and_azurerm_are_one_cloud(self):
+        g = read.parse(synthetic([res("u1", "azapi_resource", "a"), res("u1", "azurerm_key_vault", "k")], []))
+        self.assertEqual(classify.detect_cloud(g, classify.all_packs())[0].name, "azure")
 
     def test_refusal_says_why_when_no_unit_could_be_read(self):
         doc = load_doc()
@@ -482,7 +591,7 @@ class CliTests(unittest.TestCase):
         doc = load_doc()
         for n in doc["nodes"]:
             if n.get("provider_prefix") == "azurerm":
-                n["provider_prefix"], n["type"] = "aws", "aws_" + n["type"].split("_", 1)[1]
+                n["provider_prefix"], n["type"] = "oci", "oci_" + n["type"].split("_", 1)[1]
         for u in doc["units"]:
             u.pop("source", None)
         with tempfile.TemporaryDirectory() as tmp:
@@ -490,7 +599,7 @@ class CliTests(unittest.TestCase):
             g.write_text(json.dumps(doc))
             code, err = run_cli(str(g), "-o", str(pathlib.Path(tmp) / "o.drawio"))
         self.assertEqual(code, 1)
-        self.assertIn("providers aws, and no pack covers them", err)
+        self.assertIn("providers oci, and no pack covers them", err)
 
     def test_refuses_resource_level_on_units_only_export(self):
         doc = load_doc()
@@ -509,13 +618,16 @@ class CliTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("tgreach"), "tgreach not installed")
 class FixtureTests(unittest.TestCase):
     def test_fixture_graph_is_current(self):
-        """The committed graph is what tgreach exports from the committed fixture estate."""
-        out = subprocess.run(["tgreach", "graph", "--live", "live", "--json"], cwd=FIX / "azure-lz",
-                             capture_output=True, text=True, check=True).stdout
-        fresh, committed = json.loads(out), load_doc()
-        for doc in (fresh, committed):
-            doc.pop("tgreach_version")
-        self.assertEqual(fresh, committed)
+        """Each committed graph is what tgreach exports from its committed fixture estate."""
+        for cloud in CLOUDS:
+            with self.subTest(cloud=cloud):
+                out = subprocess.run(["tgreach", "graph", "--live", "live", "--json"], cwd=FIX / f"{cloud}-lz",
+                                     capture_output=True, text=True, check=True).stdout
+                fresh = json.loads(out)
+                committed = json.loads((FIX / f"{cloud}-lz.graph.json").read_text(encoding="utf-8"))
+                for doc in (fresh, committed):
+                    doc.pop("tgreach_version")
+                self.assertEqual(fresh, committed)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@
   "providers": ["azurerm", "azapi", "azuread", "azuredevops"],
   "module_source_hints": ["^Azure/", "/terraform-azurerm-", "avm-(res|ptn|utl)-"],
   "icon_base": "https://app.diagrams.net/img/lib/azure2/",
+  "icon_forms": {"image": "image;image={icon};"},
+  "default_form": "image",
   "bands_source": {
     "url": "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/",
     "checked": "2026-12-16",

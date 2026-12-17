@@ -34,13 +34,22 @@ emit      -> draw.io XML                                 the only code that know
 draw.io CLI: orthogonal routing, PNG/SVG/PDF export
 ```
 
-- **Cloud knowledge is data.** `scripts/packs/azure.json` maps resource types and AVM module
-  names to a service, an icon and a band. A new service or a new cloud is a pack edit plus
+- **Cloud knowledge is data.** `scripts/packs/azure.json`, `aws.json` and `gcp.json` map resource
+  types and module names to a service, an icon and a band. The pack is picked by the resource-type
+  prefix (`azurerm_`/`azapi_`, `aws_`, `google_`). A new service or a new cloud is a pack edit plus
   its tests.
-- **Icons are looked up, never guessed.** Every icon URL was found in draw.io's own azure2
-  library and is probed by a network test, with a made-up URL as the negative control.
-- **Bands** follow Microsoft's
-  [Azure landing zone reference architecture](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/).
+- **Icons are looked up, never guessed.** Azure icons are draw.io's azure2 library, each URL probed
+  by a network test. AWS and Google Cloud icons are draw.io's built-in shapes (`mxgraph.aws4.*`,
+  `mxgraph.gcp3.*`); the network test checks every shape name and colour against draw.io's own
+  shape index. Each test has a made-up name as the negative control. A service with no icon in
+  draw.io's library is drawn as a plain box named for the service.
+- **Bands** follow each cloud's own guidance, cited in its pack:
+  Microsoft's
+  [Azure landing zone reference architecture](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/);
+  AWS's [recommended organizational units](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/recommended-ous-and-accounts.html)
+  (Security, Infrastructure, Workloads); Google's
+  [landing zone design](https://cloud.google.com/architecture/landing-zones) (resource hierarchy,
+  identity, security controls, monitoring and logging, network, service projects).
   A unit's band comes from its directory name first (`workloads/app1/network` is a workload,
   though a virtual network alone would not say so), then from its highest-ranked resource.
 - **Uncertainty stays visible.** Units tgreach could not read are faded. Order-only links,
@@ -72,8 +81,14 @@ line style and the stated boundaries are in [SKILL.md](SKILL.md).
 
 ## Limits
 
-- **Azure only** in this version. AWS and GCP packs are planned; their band conventions must
-  be sourced and their icons probed before they ship. One cloud per diagram.
+- **One cloud per diagram.** An estate that mixes clouds is refused with the count per cloud;
+  `--cloud` draws one and lists what it left out.
+- **Google Cloud has icons for ten products only.** draw.io's other Google Cloud icons are embedded
+  images or generic glyphs, which the pack does not use; everything else is a plain box in its
+  band. AWS and Google Cloud packs cover common resource types, not the whole provider: a type
+  not in the pack is drawn as a plain box and listed.
+- Which service sits in which band is the pack's choice. The guidance names the organizational
+  units, folders and elements; it does not say where each resource type goes.
 - What is deployed, drift, and links made by name lookups or external code do not show:
   tgreach does not model them, so nothing here can draw them.
 - Inside a remote module nothing is visible unless tgreach is given a local clone with
@@ -86,9 +101,9 @@ cd scripts && python3 -m unittest discover -s tests
 IACDIAGRAM_NETWORK=1 python3 -m unittest discover -s tests   # also probe every icon URL
 ```
 
-The fixture estate was written for these tests. Its graph JSON is committed, so the suite runs
-without tgreach. When tgreach is installed, one test re-exports the graph and checks it is
-still current.
+The three fixture estates (`scripts/tests/fixtures/azure-lz`, `aws-lz`, `gcp-lz`) were written for
+these tests. Their graph JSON is committed, so the suite runs without tgreach. When tgreach is
+installed, one test re-exports each graph and checks it is still current.
 
 ## Credit
 

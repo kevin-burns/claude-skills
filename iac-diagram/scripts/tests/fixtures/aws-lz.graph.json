@@ -1,0 +1,1490 @@
+{
+  "schema_version": 1,
+  "tgreach_version": "v0.2.0",
+  "input": "live",
+  "level": "node",
+  "units": [
+    {
+      "name": "governance/organization",
+      "readable": true,
+      "source": "../../../modules/organization",
+      "source_dir": "../modules/organization"
+    },
+    {
+      "name": "network/transit",
+      "readable": true,
+      "source": "../../../modules/transit",
+      "source_dir": "../modules/transit"
+    },
+    {
+      "name": "security/guardduty",
+      "readable": true,
+      "source": "../../../modules/guardduty",
+      "source_dir": "../modules/guardduty"
+    },
+    {
+      "name": "security/log-archive",
+      "readable": true,
+      "source": "../../../modules/log-archive",
+      "source_dir": "../modules/log-archive"
+    },
+    {
+      "name": "workloads/app1/data",
+      "readable": true,
+      "source": "../../../../modules/data",
+      "source_dir": "../modules/data"
+    },
+    {
+      "name": "workloads/app1/eks",
+      "readable": true,
+      "source": "../../../../modules/eks",
+      "source_dir": "../modules/eks"
+    },
+    {
+      "name": "workloads/app1/network",
+      "readable": true,
+      "source": "../../../../modules/spoke",
+      "source_dir": "../modules/spoke"
+    }
+  ],
+  "unit_dependencies": [
+    {
+      "dependent": "security/guardduty",
+      "dependency": "security/log-archive",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/data",
+      "dependency": "security/log-archive",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/data",
+      "dependency": "workloads/app1/network",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/eks",
+      "dependency": "security/log-archive",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/eks",
+      "dependency": "workloads/app1/network",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/network",
+      "dependency": "network/transit",
+      "ordering_only": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "governance/organization:aws_organizations_organization.this",
+      "unit": "governance/organization",
+      "module": "",
+      "ref": "aws_organizations_organization.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/organization/main.tf:1",
+      "type": "aws_organizations_organization",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "governance/organization:aws_organizations_organizational_unit.workloads",
+      "unit": "governance/organization",
+      "module": "",
+      "ref": "aws_organizations_organizational_unit.workloads",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/organization/main.tf:5",
+      "type": "aws_organizations_organizational_unit",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "governance/organization:aws_organizations_policy.deny_regions",
+      "unit": "governance/organization",
+      "module": "",
+      "ref": "aws_organizations_policy.deny_regions",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/organization/main.tf:9",
+      "type": "aws_organizations_policy",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "governance/organization:aws_organizations_policy_attachment.workloads",
+      "unit": "governance/organization",
+      "module": "",
+      "ref": "aws_organizations_policy_attachment.workloads",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/organization/main.tf:13",
+      "type": "aws_organizations_policy_attachment",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "governance/organization:terragrunt.local.region",
+      "unit": "governance/organization",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "governance/organization:terragrunt.other-channels",
+      "unit": "governance/organization",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "governance/organization"
+    },
+    {
+      "id": "governance/organization:terragrunt.terraform.source",
+      "unit": "governance/organization",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "governance/organization/terragrunt.hcl:5"
+    },
+    {
+      "id": "network/transit:aws_ec2_transit_gateway.this",
+      "unit": "network/transit",
+      "module": "",
+      "ref": "aws_ec2_transit_gateway.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/transit/main.tf:2",
+      "type": "aws_ec2_transit_gateway",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "network/transit:output.transit_gateway_id",
+      "unit": "network/transit",
+      "module": "",
+      "ref": "output.transit_gateway_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/transit/main.tf:5"
+    },
+    {
+      "id": "network/transit:terragrunt.local.region",
+      "unit": "network/transit",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "network/transit:terragrunt.other-channels",
+      "unit": "network/transit",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "network/transit"
+    },
+    {
+      "id": "network/transit:terragrunt.terraform.source",
+      "unit": "network/transit",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "network/transit/terragrunt.hcl:5"
+    },
+    {
+      "id": "network/transit:var.region",
+      "unit": "network/transit",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/transit/main.tf:1"
+    },
+    {
+      "id": "security/guardduty:aws_guardduty_detector.this",
+      "unit": "security/guardduty",
+      "module": "",
+      "ref": "aws_guardduty_detector.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/guardduty/main.tf:3",
+      "type": "aws_guardduty_detector",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/guardduty:aws_guardduty_publishing_destination.logs",
+      "unit": "security/guardduty",
+      "module": "",
+      "ref": "aws_guardduty_publishing_destination.logs",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/guardduty/main.tf:6",
+      "type": "aws_guardduty_publishing_destination",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/guardduty:aws_securityhub_account.this",
+      "unit": "security/guardduty",
+      "module": "",
+      "ref": "aws_securityhub_account.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/guardduty/main.tf:11",
+      "type": "aws_securityhub_account",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/guardduty:terragrunt.dependency.logs",
+      "unit": "security/guardduty",
+      "module": "terragrunt",
+      "ref": "dependency.logs",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/guardduty/terragrunt.hcl:6"
+    },
+    {
+      "id": "security/guardduty:terragrunt.local.region",
+      "unit": "security/guardduty",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "security/guardduty:terragrunt.other-channels",
+      "unit": "security/guardduty",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/guardduty"
+    },
+    {
+      "id": "security/guardduty:terragrunt.terraform.source",
+      "unit": "security/guardduty",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/guardduty/terragrunt.hcl:5"
+    },
+    {
+      "id": "security/guardduty:var.log_bucket_arn",
+      "unit": "security/guardduty",
+      "module": "",
+      "ref": "var.log_bucket_arn",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/guardduty/main.tf:2"
+    },
+    {
+      "id": "security/guardduty:var.region",
+      "unit": "security/guardduty",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/guardduty/main.tf:1"
+    },
+    {
+      "id": "security/log-archive:aws_cloudtrail.org",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "aws_cloudtrail.org",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:22",
+      "type": "aws_cloudtrail",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/log-archive:aws_kms_alias.logs",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "aws_kms_alias.logs",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:6",
+      "type": "aws_kms_alias",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/log-archive:aws_kms_key.logs",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "aws_kms_key.logs",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:2",
+      "type": "aws_kms_key",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/log-archive:aws_s3_bucket.trail",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "aws_s3_bucket.trail",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:10",
+      "type": "aws_s3_bucket",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/log-archive:aws_s3_bucket_server_side_encryption_configuration.trail",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "aws_s3_bucket_server_side_encryption_configuration.trail",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:13",
+      "type": "aws_s3_bucket_server_side_encryption_configuration",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "security/log-archive:output.bucket_arn",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "output.bucket_arn",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:28"
+    },
+    {
+      "id": "security/log-archive:output.kms_key_arn",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "output.kms_key_arn",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:29"
+    },
+    {
+      "id": "security/log-archive:terragrunt.local.region",
+      "unit": "security/log-archive",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "security/log-archive:terragrunt.other-channels",
+      "unit": "security/log-archive",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/log-archive"
+    },
+    {
+      "id": "security/log-archive:terragrunt.terraform.source",
+      "unit": "security/log-archive",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "security/log-archive/terragrunt.hcl:5"
+    },
+    {
+      "id": "security/log-archive:var.region",
+      "unit": "security/log-archive",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/log-archive/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/data:aws_db_instance.this",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "aws_db_instance.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:8",
+      "type": "aws_db_instance",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/data:aws_db_subnet_group.this",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "aws_db_subnet_group.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:4",
+      "type": "aws_db_subnet_group",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/data:aws_dynamodb_table.sessions",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "aws_dynamodb_table.sessions",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:17",
+      "type": "aws_dynamodb_table",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/data:aws_s3_bucket.assets",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "aws_s3_bucket.assets",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:26",
+      "type": "aws_s3_bucket",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.dependency.logs",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "dependency.logs",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data/terragrunt.hcl:7"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.dependency.net",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "dependency.net",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.local.region",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.other-channels",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data"
+    },
+    {
+      "id": "workloads/app1/data:terragrunt.terraform.source",
+      "unit": "workloads/app1/data",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/data/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/data:var.kms_key_arn",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "var.kms_key_arn",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:3"
+    },
+    {
+      "id": "workloads/app1/data:var.region",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/data:var.subnet_ids",
+      "unit": "workloads/app1/data",
+      "module": "",
+      "ref": "var.subnet_ids",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/data/main.tf:2"
+    },
+    {
+      "id": "workloads/app1/eks:aws_eks_cluster.this",
+      "unit": "workloads/app1/eks",
+      "module": "",
+      "ref": "aws_eks_cluster.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/eks/main.tf:12",
+      "type": "aws_eks_cluster",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/eks:aws_eks_node_group.system",
+      "unit": "workloads/app1/eks",
+      "module": "",
+      "ref": "aws_eks_node_group.system",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/eks/main.tf:25",
+      "type": "aws_eks_node_group",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/eks:aws_iam_role.cluster",
+      "unit": "workloads/app1/eks",
+      "module": "",
+      "ref": "aws_iam_role.cluster",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/eks/main.tf:4",
+      "type": "aws_iam_role",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/eks:aws_iam_role_policy_attachment.cluster",
+      "unit": "workloads/app1/eks",
+      "module": "",
+      "ref": "aws_iam_role_policy_attachment.cluster",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/eks/main.tf:8",
+      "type": "aws_iam_role_policy_attachment",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/eks:terragrunt.dependency.logs",
+      "unit": "workloads/app1/eks",
+      "module": "terragrunt",
+      "ref": "dependency.logs",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/eks/terragrunt.hcl:7"
+    },
+    {
+      "id": "workloads/app1/eks:terragrunt.dependency.net",
+      "unit": "workloads/app1/eks",
+      "module": "terragrunt",
+      "ref": "dependency.net",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/eks/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/eks:terragrunt.local.region",
+      "unit": "workloads/app1/eks",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/eks:terragrunt.other-channels",
+      "unit": "workloads/app1/eks",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/eks"
+    },
+    {
+      "id": "workloads/app1/eks:terragrunt.terraform.source",
+      "unit": "workloads/app1/eks",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/eks/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/eks:var.kms_key_arn",
+      "unit": "workloads/app1/eks",
+      "module": "",
+      "ref": "var.kms_key_arn",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/eks/main.tf:3"
+    },
+    {
+      "id": "workloads/app1/eks:var.region",
+      "unit": "workloads/app1/eks",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/eks/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/eks:var.subnet_ids",
+      "unit": "workloads/app1/eks",
+      "module": "",
+      "ref": "var.subnet_ids",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/eks/main.tf:2"
+    },
+    {
+      "id": "workloads/app1/network:aws_ec2_transit_gateway_vpc_attachment.spoke",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "aws_ec2_transit_gateway_vpc_attachment.spoke",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:14",
+      "type": "aws_ec2_transit_gateway_vpc_attachment",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/network:aws_route_table.private",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "aws_route_table.private",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:19",
+      "type": "aws_route_table",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/network:aws_route_table_association.a",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "aws_route_table_association.a",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:22",
+      "type": "aws_route_table_association",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/network:aws_subnet.private_a",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "aws_subnet.private_a",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:6",
+      "type": "aws_subnet",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/network:aws_subnet.private_b",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "aws_subnet.private_b",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:10",
+      "type": "aws_subnet",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/network:aws_vpc.spoke",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "aws_vpc.spoke",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:3",
+      "type": "aws_vpc",
+      "provider_prefix": "aws"
+    },
+    {
+      "id": "workloads/app1/network:output.private_subnet_ids",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "output.private_subnet_ids",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:26"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.dependency.tgw",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "dependency.tgw",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/network/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.local.region",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "local.region",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.other-channels",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/network"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.terraform.source",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/network/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/network:var.region",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "var.region",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/network:var.transit_gateway_id",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "var.transit_gateway_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/spoke/main.tf:2"
+    }
+  ],
+  "edges": [
+    {
+      "dependency": "governance/organization:aws_organizations_organization.this",
+      "dependent": "governance/organization:aws_organizations_organizational_unit.workloads",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "governance/organization:aws_organizations_organizational_unit.workloads",
+      "dependent": "governance/organization:aws_organizations_policy_attachment.workloads",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "governance/organization:aws_organizations_policy.deny_regions",
+      "dependent": "governance/organization:aws_organizations_policy_attachment.workloads",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "governance/organization:terragrunt.terraform.source",
+      "dependent": "governance/organization:aws_organizations_organization.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "governance/organization:terragrunt.terraform.source",
+      "dependent": "governance/organization:aws_organizations_organizational_unit.workloads",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "governance/organization:terragrunt.terraform.source",
+      "dependent": "governance/organization:aws_organizations_policy.deny_regions",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "governance/organization:terragrunt.terraform.source",
+      "dependent": "governance/organization:aws_organizations_policy_attachment.workloads",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/transit:aws_ec2_transit_gateway.this",
+      "dependent": "network/transit:output.transit_gateway_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "network/transit:output.transit_gateway_id",
+      "dependent": "workloads/app1/network:var.transit_gateway_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "network/transit:terragrunt.local.region",
+      "dependent": "network/transit:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "network/transit:terragrunt.terraform.source",
+      "dependent": "network/transit:aws_ec2_transit_gateway.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/transit:terragrunt.terraform.source",
+      "dependent": "network/transit:output.transit_gateway_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "network/transit:terragrunt.terraform.source",
+      "dependent": "network/transit:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:aws_guardduty_detector.this",
+      "dependent": "security/guardduty:aws_guardduty_publishing_destination.logs",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:terragrunt.dependency.logs",
+      "dependent": "security/guardduty:var.log_bucket_arn",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:terragrunt.local.region",
+      "dependent": "security/guardduty:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:terragrunt.terraform.source",
+      "dependent": "security/guardduty:aws_guardduty_detector.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:terragrunt.terraform.source",
+      "dependent": "security/guardduty:aws_guardduty_publishing_destination.logs",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:terragrunt.terraform.source",
+      "dependent": "security/guardduty:aws_securityhub_account.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:terragrunt.terraform.source",
+      "dependent": "security/guardduty:var.log_bucket_arn",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:terragrunt.terraform.source",
+      "dependent": "security/guardduty:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/guardduty:var.log_bucket_arn",
+      "dependent": "security/guardduty:aws_guardduty_publishing_destination.logs",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:aws_kms_key.logs",
+      "dependent": "security/log-archive:aws_cloudtrail.org",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:aws_kms_key.logs",
+      "dependent": "security/log-archive:aws_kms_alias.logs",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:aws_kms_key.logs",
+      "dependent": "security/log-archive:aws_s3_bucket_server_side_encryption_configuration.trail",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:aws_kms_key.logs",
+      "dependent": "security/log-archive:output.kms_key_arn",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:aws_s3_bucket.trail",
+      "dependent": "security/log-archive:aws_cloudtrail.org",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:aws_s3_bucket.trail",
+      "dependent": "security/log-archive:aws_s3_bucket_server_side_encryption_configuration.trail",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:aws_s3_bucket.trail",
+      "dependent": "security/log-archive:output.bucket_arn",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:output.bucket_arn",
+      "dependent": "security/guardduty:var.log_bucket_arn",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:output.kms_key_arn",
+      "dependent": "workloads/app1/data:var.kms_key_arn",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:output.kms_key_arn",
+      "dependent": "workloads/app1/eks:var.kms_key_arn",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.local.region",
+      "dependent": "security/log-archive:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:aws_cloudtrail.org",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:aws_kms_alias.logs",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:aws_kms_key.logs",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:aws_s3_bucket.trail",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:aws_s3_bucket_server_side_encryption_configuration.trail",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:output.bucket_arn",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:output.kms_key_arn",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "security/log-archive:terragrunt.terraform.source",
+      "dependent": "security/log-archive:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:aws_db_subnet_group.this",
+      "dependent": "workloads/app1/data:aws_db_instance.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.dependency.logs",
+      "dependent": "workloads/app1/data:var.kms_key_arn",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.dependency.net",
+      "dependent": "workloads/app1/data:var.subnet_ids",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.local.region",
+      "dependent": "workloads/app1/data:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:aws_db_instance.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:aws_db_subnet_group.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:aws_dynamodb_table.sessions",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:aws_s3_bucket.assets",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:var.kms_key_arn",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:terragrunt.terraform.source",
+      "dependent": "workloads/app1/data:var.subnet_ids",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:var.kms_key_arn",
+      "dependent": "workloads/app1/data:aws_db_instance.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:var.kms_key_arn",
+      "dependent": "workloads/app1/data:aws_dynamodb_table.sessions",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/data:var.subnet_ids",
+      "dependent": "workloads/app1/data:aws_db_subnet_group.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:aws_eks_cluster.this",
+      "dependent": "workloads/app1/eks:aws_eks_node_group.system",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:aws_iam_role.cluster",
+      "dependent": "workloads/app1/eks:aws_eks_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:aws_iam_role.cluster",
+      "dependent": "workloads/app1/eks:aws_eks_node_group.system",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:aws_iam_role.cluster",
+      "dependent": "workloads/app1/eks:aws_iam_role_policy_attachment.cluster",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.dependency.logs",
+      "dependent": "workloads/app1/eks:var.kms_key_arn",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.dependency.net",
+      "dependent": "workloads/app1/eks:var.subnet_ids",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.local.region",
+      "dependent": "workloads/app1/eks:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/eks:aws_eks_cluster.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/eks:aws_eks_node_group.system",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/eks:aws_iam_role.cluster",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/eks:aws_iam_role_policy_attachment.cluster",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/eks:var.kms_key_arn",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/eks:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/eks:var.subnet_ids",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:var.kms_key_arn",
+      "dependent": "workloads/app1/eks:aws_eks_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:var.subnet_ids",
+      "dependent": "workloads/app1/eks:aws_eks_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/eks:var.subnet_ids",
+      "dependent": "workloads/app1/eks:aws_eks_node_group.system",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_route_table.private",
+      "dependent": "workloads/app1/network:aws_route_table_association.a",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_subnet.private_a",
+      "dependent": "workloads/app1/network:aws_ec2_transit_gateway_vpc_attachment.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_subnet.private_a",
+      "dependent": "workloads/app1/network:aws_route_table_association.a",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_subnet.private_a",
+      "dependent": "workloads/app1/network:output.private_subnet_ids",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_subnet.private_b",
+      "dependent": "workloads/app1/network:aws_ec2_transit_gateway_vpc_attachment.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_subnet.private_b",
+      "dependent": "workloads/app1/network:output.private_subnet_ids",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_vpc.spoke",
+      "dependent": "workloads/app1/network:aws_ec2_transit_gateway_vpc_attachment.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_vpc.spoke",
+      "dependent": "workloads/app1/network:aws_route_table.private",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_vpc.spoke",
+      "dependent": "workloads/app1/network:aws_subnet.private_a",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:aws_vpc.spoke",
+      "dependent": "workloads/app1/network:aws_subnet.private_b",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:output.private_subnet_ids",
+      "dependent": "workloads/app1/data:var.subnet_ids",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:output.private_subnet_ids",
+      "dependent": "workloads/app1/eks:var.subnet_ids",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.dependency.tgw",
+      "dependent": "workloads/app1/network:var.transit_gateway_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.local.region",
+      "dependent": "workloads/app1/network:var.region",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:aws_ec2_transit_gateway_vpc_attachment.spoke",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:aws_route_table.private",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:aws_route_table_association.a",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:aws_subnet.private_a",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:aws_subnet.private_b",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:aws_vpc.spoke",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:output.private_subnet_ids",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:var.region",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:var.transit_gateway_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:var.transit_gateway_id",
+      "dependent": "workloads/app1/network:aws_ec2_transit_gateway_vpc_attachment.spoke",
+      "reasons": [
+        "reference"
+      ]
+    }
+  ],
+  "widenings": [
+    {
+      "at": "governance/organization:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 4
+    },
+    {
+      "at": "network/transit:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 3
+    },
+    {
+      "at": "security/guardduty:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 5
+    },
+    {
+      "at": "security/log-archive:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 8
+    },
+    {
+      "at": "workloads/app1/data:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 7
+    },
+    {
+      "at": "workloads/app1/eks:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 7
+    },
+    {
+      "at": "workloads/app1/network:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 9
+    }
+  ],
+  "unresolved": [
+    {
+      "node": "governance/organization:var.region",
+      "references": [
+        "(dependent missing) <- governance/organization:terragrunt.local.region"
+      ]
+    }
+  ],
+  "unreadable_units": [],
+  "not_read": [],
+  "advisory": "advisory: value-coupled references, external code and drift are not modelled"
+}
