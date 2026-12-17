@@ -30,7 +30,9 @@ input, followed through variables, outputs and glue resources, so a workspace ID
 two units is one arrow. A diagnostic setting or a role assignment is drawn as a plain line between
 the two resources it joins. Subnets are listed on the virtual network they are declared in, not drawn
 as arrows. The output is deterministic `.drawio` XML; draw.io's CLI routes the
-lines and exports PNG, SVG or PDF.
+lines and exports PNG, SVG or PDF. `--landscape` sets the bands side by side as columns for a
+slide. Each label under an icon is marked as an obstacle for draw.io's router, so lines go around
+the text rather than through it.
 
 **What it won't do:** read state or a plan, or touch a cloud account (what is deployed and drift
 do not show); parse HCL itself; guess an icon (an unknown type gets a plain box with its type

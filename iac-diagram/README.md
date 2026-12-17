@@ -59,7 +59,8 @@ drawio -x -f xml --layout '[{"layout":"orthogonalEdge"}]' -o routed.drawio archi
 drawio -x -f png -e -b 10 -o architecture.drawio.png routed.drawio
 ```
 
-`--level resource` draws the resources inside each unit. Full usage, the meaning of every
+`--level resource` draws the resources inside each unit, and `--landscape` lays the bands out as
+columns for a slide. Full usage, the meaning of every
 line style and the stated boundaries are in [SKILL.md](SKILL.md).
 
 ## Requirements

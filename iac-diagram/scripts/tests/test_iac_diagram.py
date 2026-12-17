@@ -14,6 +14,7 @@ import contextlib
 import copy
 import http.client
 import io
+import itertools
 import json
 import os
 import pathlib
@@ -43,10 +44,26 @@ def azure():
     return classify.load_pack("azure")
 
 
-def render(level: str) -> str:
+def build_diagram(level: str):
     g = read.load(str(GRAPH))
     build = selection.build_unit_level if level == "unit" else selection.build_resource_level
-    return emit_drawio.emit(layout.place(build(g, azure(), TITLE)))
+    return build(g, azure(), TITLE)
+
+
+def render(level: str, across: bool = False) -> str:
+    return emit_drawio.emit(layout.place(build_diagram(level), across=across))
+
+
+def cells_of(xml_text: str) -> list[dict]:
+    cells: list[dict] = []
+    parser = xml.parsers.expat.ParserCreate()
+    parser.StartElementHandler = lambda name, attrs: name == "mxCell" and cells.append(attrs)
+    parser.Parse(xml_text, True)
+    return cells
+
+
+def style_map(style: str) -> dict[str, str]:
+    return dict(kv.split("=", 1) for kv in style.split(";") if "=" in kv)
 
 
 def run_cli(*args: str) -> tuple[int, str]:
@@ -323,10 +340,10 @@ class ShareableTests(unittest.TestCase):
 
 class OutputTests(unittest.TestCase):
     def test_golden_files(self):
-        for level in ("unit", "resource"):
-            with self.subTest(level=level):
-                golden = FIX / f"azure-lz.{level}.drawio"
-                xml = render(level)
+        for level, across in (("unit", False), ("resource", False), ("unit", True)):
+            with self.subTest(level=level, across=across):
+                golden = FIX / f"azure-lz.{level}{'-landscape' if across else ''}.drawio"
+                xml = render(level, across)
                 if os.environ.get("IACDIAGRAM_UPDATE_GOLDEN") == "1":
                     golden.write_text(xml, encoding="utf-8")
                 self.assertEqual(xml, golden.read_text(encoding="utf-8"))
@@ -350,6 +367,65 @@ class OutputTests(unittest.TestCase):
     def test_no_absolute_paths_in_output(self):
         for level in ("unit", "resource"):
             self.assertNotRegex(render(level), r"/Users/|/home/|[A-Z]:\\\\")
+
+
+class LandscapeTests(unittest.TestCase):
+    """--landscape: the bands become columns, for a slide."""
+
+    def test_bands_are_side_by_side_in_pack_order(self):
+        for level in ("unit", "resource"):
+            with self.subTest(level=level):
+                d = build_diagram(level)
+                placed = layout.place(d, across=True)
+                order = [b.name for b in d.bands if b.name in placed.band_boxes]
+                boxes = [placed.band_boxes[name] for name in order]
+                self.assertGreater(len(boxes), 1)
+                self.assertEqual({(b.y, b.h) for b in boxes}, {(boxes[0].y, boxes[0].h)})
+                for left, right in itertools.pairwise(boxes):
+                    self.assertLess(left.x + left.w, right.x)
+                self.assertLessEqual(boxes[-1].x + boxes[-1].w, placed.page_w)
+
+    def test_every_box_sits_inside_its_band(self):
+        for level in ("unit", "resource"):
+            with self.subTest(level=level):
+                d = build_diagram(level)
+                placed = layout.place(d, across=True)
+                for n in d.nodes:
+                    band, b = placed.band_boxes[n.band], placed.node_boxes[n.id]
+                    self.assertTrue(band.x <= b.x and b.x + b.w <= band.x + band.w, n.id)
+                    self.assertTrue(band.y <= b.y and b.y + b.h <= band.y + band.h, n.id)
+                for n in d.nodes:
+                    if n.group in placed.group_boxes:
+                        band, g = placed.band_boxes[n.band], placed.group_boxes[n.group]
+                        self.assertTrue(band.x <= g.x and g.x + g.w <= band.x + band.w, n.group)
+
+    def test_lines_between_bands_leave_by_the_facing_side(self):
+        for across, axis in ((True, "exitY"), (False, "exitX")):
+            with self.subTest(across=across):
+                styles = [style_map(c["style"]) for c in cells_of(render("unit", across)) if c.get("edge") == "1"]
+                hinted = [st for st in styles if "exitX" in st]
+                self.assertTrue(hinted)
+                # columns: leave left or right at mid-height; stacked: leave top or bottom at mid-width
+                self.assertEqual({st[axis] for st in hinted}, {"0.5"})
+
+    def test_portrait_is_the_default(self):
+        self.assertEqual(emit_drawio.emit(layout.place(build_diagram("unit"))), render("unit", False))
+
+    def test_cli_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "a.drawio"
+            code, err = run_cli(str(GRAPH), "-o", str(out), "--title", TITLE, "--landscape")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(out.read_text(encoding="utf-8"), render("unit", True))
+
+
+class RoutingHintTests(unittest.TestCase):
+    def test_icon_labels_are_routing_obstacles(self):
+        # draw.io's libavoid router only steers around a label under an icon when labelPerimeter=1
+        for level in ("unit", "resource"):
+            icons = [style_map(c["style"]) for c in cells_of(render(level)) if c.get("style", "").startswith("image;")]
+            self.assertTrue(icons)
+            self.assertTrue(all(st.get("labelPerimeter") == "1" for st in icons))
 
 
 class CliTests(unittest.TestCase):

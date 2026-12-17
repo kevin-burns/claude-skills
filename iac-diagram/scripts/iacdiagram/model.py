@@ -140,3 +140,4 @@ class Placed:
     group_boxes: dict[str, Box]
     node_boxes: dict[str, Box]
     legend_y: int
+    across: bool = False  # bands side by side (columns) instead of stacked

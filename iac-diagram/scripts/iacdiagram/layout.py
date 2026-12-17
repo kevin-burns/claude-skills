@@ -28,6 +28,9 @@ GROUP_GAP = 24
 UNIT_COLS = 6
 GROUP_MAX_COLS = 4
 BAND_MAX_W = 1500
+ACROSS_UNIT_COLS = 3
+ACROSS_BAND_MAX_W = 700
+ACROSS_BAND_MIN_W = 240
 LEGEND_H = 30
 
 
@@ -50,8 +53,10 @@ def depths(diagram: Diagram) -> dict[str, int]:
     return depth
 
 
-def place(diagram: Diagram) -> Placed:
+def place(diagram: Diagram, across: bool = False) -> Placed:
+    """Stacked bands (portrait, for a document) or bands side by side (landscape, for a slide)."""
     depth = depths(diagram)
+    band_max_w = ACROSS_BAND_MAX_W if across else BAND_MAX_W
     by_band = defaultdict(list)
     for n in diagram.nodes:
         by_band[n.band].append(n)
@@ -65,11 +70,12 @@ def place(diagram: Diagram) -> Placed:
         group_boxes: dict[str, Box] = {}
         if diagram.level == "unit":
             nodes.sort(key=lambda n: (depth[n.id], n.label, n.id))
+            per_row = min(ACROSS_UNIT_COLS, math.ceil(math.sqrt(len(nodes)))) if across else UNIT_COLS
             for i, n in enumerate(nodes):
-                col, row = i % UNIT_COLS, i // UNIT_COLS
+                col, row = i % per_row, i // per_row
                 node_boxes[n.id] = _icon(col * CELL_W, row * CELL_H)
-            cols = min(len(nodes), UNIT_COLS)
-            w, h = cols * CELL_W, math.ceil(len(nodes) / UNIT_COLS) * CELL_H
+            cols = min(len(nodes), per_row)
+            w, h = cols * CELL_W, math.ceil(len(nodes) / per_row) * CELL_H
         else:
             groups = defaultdict(list)
             for n in nodes:
@@ -81,7 +87,7 @@ def place(diagram: Diagram) -> Placed:
                 cols = min(GROUP_MAX_COLS, max(1, math.ceil(math.sqrt(len(members)))))
                 rows = math.ceil(len(members) / cols)
                 gw, gh = cols * CELL_W + 2 * GROUP_PAD, rows * CELL_H + GROUP_HEAD + GROUP_PAD
-                if x and x + gw > BAND_MAX_W:
+                if x and x + gw > band_max_w:
                     x, y, row_h = 0, y + row_h + GROUP_GAP, 0
                 group_boxes[g] = Box(x, y, gw, gh)
                 for i, n in enumerate(members):
@@ -92,10 +98,13 @@ def place(diagram: Diagram) -> Placed:
             h = y + row_h
         content[band.name] = (node_boxes, group_boxes, w, h)
 
+    band_boxes, group_boxes, node_boxes = {}, {}, {}
+    if across:
+        return _place_across(diagram, used_bands, content)
+
     band_w = max((c[2] for c in content.values()), default=CELL_W) + 2 * BAND_PAD
     page_w = band_w + 2 * MARGIN
 
-    band_boxes, group_boxes, node_boxes = {}, {}, {}
     y = MARGIN + TITLE_H
     for band in used_bands:
         nb, gb, w, h = content[band.name]
@@ -111,6 +120,28 @@ def place(diagram: Diagram) -> Placed:
     legend_y = y
     page_h = legend_y + LEGEND_H * (2 + len(diagram.notes)) + MARGIN
     return Placed(diagram, page_w, page_h, band_boxes, group_boxes, node_boxes, legend_y)
+
+
+def _place_across(diagram: Diagram, used_bands, content) -> Placed:
+    """Bands as columns, left to right in the pack's order; content centred in each column."""
+    band_h = BAND_HEAD + max((c[3] for c in content.values()), default=CELL_H) + BAND_PAD
+    band_boxes, group_boxes, node_boxes = {}, {}, {}
+    x, top = MARGIN, MARGIN + TITLE_H
+    for band in used_bands:
+        nb, gb, w, h = content[band.name]
+        bw = max(w + 2 * BAND_PAD, ACROSS_BAND_MIN_W)
+        band_boxes[band.name] = Box(x, top, bw, band_h)
+        ox = x + (bw - w) // 2
+        oy = top + BAND_HEAD + (band_h - BAND_HEAD - BAND_PAD - h) // 2
+        for k, b in gb.items():
+            group_boxes[k] = Box(b.x + ox, b.y + oy, b.w, b.h)
+        for k, b in nb.items():
+            node_boxes[k] = Box(b.x + ox, b.y + oy, b.w, b.h)
+        x += bw + BAND_GAP
+    page_w = max(x - BAND_GAP + MARGIN, 2 * MARGIN + CELL_W)
+    legend_y = top + band_h + BAND_GAP
+    page_h = legend_y + LEGEND_H * (2 + len(diagram.notes)) + MARGIN
+    return Placed(diagram, page_w, page_h, band_boxes, group_boxes, node_boxes, legend_y, across=True)
 
 
 def _icon(cx: int, cy: int) -> Box:

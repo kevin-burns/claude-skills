@@ -67,7 +67,10 @@ def emit(placed: Placed) -> str:
         n = nodes[nid]
         value = _label((n.label, "b"), (n.sublabel, ""), (n.note, "i"))
         if n.service:
+            # labelPerimeter=1: draw.io's router (libavoid, `--layout orthogonalEdge`) then treats the label
+            # under the icon as an obstacle, so lines go around the text instead of through it
             style = ("image;aspect=fixed;html=1;align=center;verticalAlign=top;verticalLabelPosition=bottom;"
+                     "labelPerimeter=1;"
                      f"labelBackgroundColor=none;fontSize=11;whiteSpace=wrap;labelWidth={LABEL_W};image={n.service.icon};")
             if not n.certain:
                 style += "opacity=45;"
@@ -95,10 +98,13 @@ def emit(placed: Placed) -> str:
         else:
             style += "endArrow=block;endFill=1;strokeColor=#4d4d4d;"
         sb, db = node_band[e.src], node_band[e.dst]
-        if sb < db:
-            style += "exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;"
-        elif sb > db:
-            style += "exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;"
+        if sb != db:  # across bands: leave and enter on the faces that point at each other
+            fwd = sb < db
+            if placed.across:
+                ex, ey, nx, ny = ("1", "0.5", "0", "0.5") if fwd else ("0", "0.5", "1", "0.5")
+            else:
+                ex, ey, nx, ny = ("0.5", "1", "0.5", "0") if fwd else ("0.5", "0", "0.5", "1")
+            style += f"exitX={ex};exitY={ey};exitDx=0;exitDy=0;entryX={nx};entryY={ny};entryDx=0;entryDy=0;"
         cells.append(f'<mxCell id="e{i}" style="{_attr(style)}" edge="1" parent="1" source="{ids[e.src]}" '
                      f'target="{ids[e.dst]}"><mxGeometry relative="1" as="geometry"/></mxCell>')
 

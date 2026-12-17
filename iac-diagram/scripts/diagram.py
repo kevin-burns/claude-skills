@@ -2,7 +2,7 @@
 """Draw an editable draw.io architecture diagram from `tgreach graph --json` output.
 
     tgreach graph --live live --json > graph.json
-    diagram.py graph.json -o architecture.drawio [--level unit|resource] [--title T] [--cloud azure]
+    diagram.py graph.json -o architecture.drawio [--level unit|resource] [--landscape] [--title T] [--cloud azure]
 
 Standard library only. Writes the .drawio file; what was decided and what was left out goes
 to stderr, so a reviewer can see why each unit sits where it does.
@@ -25,6 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-o", "--out", required=True, help="the .drawio file to write")
     ap.add_argument("--level", choices=["unit", "resource"],
                     help="unit: one box per Terragrunt unit (default for a tree); resource: resources inside units")
+    ap.add_argument("--landscape", action="store_true",
+                    help="bands side by side as columns, for a slide (default: stacked, for a document)")
     ap.add_argument("--title", default=None, help="diagram title (default: Architecture)")
     ap.add_argument("--cloud", help="pack to use when the estate mixes clouds (azure, ...)")
     args = ap.parse_args(argv)
@@ -69,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     title = args.title or "Architecture"
     build = selection.build_unit_level if level == "unit" else selection.build_resource_level
     diagram = build(graph, pack, title)
-    placed = layout.place(diagram)
+    placed = layout.place(diagram, across=args.landscape)
     xml = emit_drawio.emit(placed)
 
     out = pathlib.Path(args.out)

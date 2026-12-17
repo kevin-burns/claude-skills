@@ -38,7 +38,7 @@ tool calls, so define the function in each command block.
 
 ```bash
 UV="$(command -v uv || ls "$HOME/.local/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv 2>/dev/null | head -1)"
-IACD_DIR="${IACD_DIR:-$(ls -d "$HOME/.claude/skills/iac-diagram" "$HOME/.agents/skills/iac-diagram" 2>/dev/null | head -1)}"
+IACD_DIR="${IACD_DIR:-$(ls -d "$HOME/.claude/skills/iac-diagram" "$HOME/.agents/skills/iac-diagram" "$HOME/.copilot/skills/iac-diagram" 2>/dev/null | head -1)}"
 iacd() { if [ -n "$UV" ]; then "$UV" run python "$IACD_DIR/scripts/diagram.py" "$@"; else python3 "$IACD_DIR/scripts/diagram.py" "$@"; fi; }
 
 tgreach graph --live live --json > graph.json         # a Terragrunt tree; --root DIR for one root module
@@ -49,6 +49,7 @@ iacd graph.json -o architecture.drawio --title "Contoso landing zone"
 |---|---|
 | `--level unit` | one box per Terragrunt unit; the default for a tree. What a landing-zone or deck picture wants |
 | `--level resource` | resources inside a frame per unit; the default for a single root module |
+| `--landscape` | the bands side by side as columns, wider than tall: **use it for a slide or deck**. Without it the bands stack, for a document page |
 | `--title` | the title cell (default: `Architecture`; never a directory name, which could leak a client or user name) |
 | `--cloud azure` | use this pack even when another cloud's resources are present |
 
@@ -83,7 +84,14 @@ drawio -x -f xml --layout '[{"layout":"orthogonalEdge"}]' -o routed.drawio archi
 drawio -x -f png -e -b 10 -o architecture.drawio.png routed.drawio
 ```
 
-`--layout libavoid` is rejected by draw.io 32.8; the JSON form above is the one that works.
+`orthogonalEdge` is draw.io's libavoid router; a bare `--layout libavoid` is rejected (checked on
+32.8.8). The generator marks each label under an icon as an obstacle, so the router takes lines
+around the text, not through it. The titles of the dashed unit frames are not obstacles.
+
+**Do not rearrange the generated XML with a script of your own** to fit a slide: use
+`--landscape`. A hand-moved file cannot be regenerated, and a line can be lost on the way. If the
+layout still does not fit, say what is wrong and hand over what the generator made.
+
 **Open the PNG and look at it before you hand it over**: labels over lines, a line through an
 icon, a band nobody expected. Say what you saw. Routing reduces crossings; it does not remove
 them on a dense estate, and `--level unit` is the cure for a resource diagram that is too busy.
