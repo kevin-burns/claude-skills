@@ -11,6 +11,37 @@ Dates are the date the work landed on `main`.
 
 ---
 
+## 2026-12-16
+
+### Added — `iac-diagram`, an editable architecture diagram drawn from the IaC itself
+
+For a Terraform, OpenTofu or Terragrunt codebase that someone wants as a picture: a landing-zone
+overview for a deck, a review of what a tree deploys, or a replacement for a hand-drawn draw.io
+file that no longer matches the code. Reach for it when the request is about code that exists,
+not a design described in words.
+
+[tgreach](https://github.com/kevin-burns/tgreach) reads the HCL (`tgreach graph --json`); this
+skill only decides how it looks. Each unit, or each resource with `--level resource`, goes into a
+band of the Azure landing zone reference architecture (governance, management, identity,
+connectivity, workloads), chosen first from the unit's directory name and then from its
+highest-ranked resource, and every decision is printed with its reason. Icons come from draw.io's
+own azure2 library, looked up and probed, never guessed. A line means an output reaches an
+input, followed through variables, outputs and glue resources, so a workspace ID passed between
+two units is one arrow. A diagnostic setting or a role assignment is drawn as a plain line between
+the two resources it joins. Subnets are listed on the virtual network they are declared in, not drawn
+as arrows. The output is deterministic `.drawio` XML; draw.io's CLI routes the
+lines and exports PNG, SVG or PDF. `--landscape` sets the bands side by side as columns for a
+slide. Each label under an icon is marked as an obstacle for draw.io's router, so lines go around
+the text rather than through it.
+
+**What it won't do:** read state or a plan, or touch a cloud account (what is deployed and drift
+do not show); parse HCL itself; guess an icon (an unknown type gets a plain box with its type
+name, and is listed); or draw uncertainty as fact. Units tgreach could not read are faded and
+listed. Order-only links (`depends_on` included), widened links and any line touching a faded box
+are dashed. **Azure only in this version, one cloud per
+diagram**: an AWS or GCP estate is refused with the clouds it found. Cloud knowledge lives in
+`packs/<cloud>.json`, so a new cloud is a pack, sourced and probed, not new code.
+
 ## 2026-12-15
 
 ### Added — `docs-lookup`, check a Claude fact against the docs fetched today

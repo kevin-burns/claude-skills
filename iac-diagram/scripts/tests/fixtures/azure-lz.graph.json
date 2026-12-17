@@ -1,0 +1,1823 @@
+{
+  "schema_version": 1,
+  "tgreach_version": "v0.2.0",
+  "input": "live",
+  "level": "node",
+  "units": [
+    {
+      "name": "connectivity/dns",
+      "readable": false,
+      "source": "Azure/avm-res-network-privatednszone/azurerm"
+    },
+    {
+      "name": "connectivity/hub-network",
+      "readable": true,
+      "source": "../../../modules/hub-network",
+      "source_dir": "../modules/hub-network"
+    },
+    {
+      "name": "management/log-analytics",
+      "readable": true,
+      "source": "../../../modules/log-analytics",
+      "source_dir": "../modules/log-analytics"
+    },
+    {
+      "name": "platform/management-groups",
+      "readable": true,
+      "source": "../../../modules/management-groups",
+      "source_dir": "../modules/management-groups"
+    },
+    {
+      "name": "platform/policy",
+      "readable": true,
+      "source": "../../../modules/policy",
+      "source_dir": "../modules/policy"
+    },
+    {
+      "name": "workloads/app1/aks",
+      "readable": true,
+      "source": "../../../../modules/aks",
+      "source_dir": "../modules/aks"
+    },
+    {
+      "name": "workloads/app1/keyvault",
+      "readable": true,
+      "source": "../../../../modules/keyvault",
+      "source_dir": "../modules/keyvault"
+    },
+    {
+      "name": "workloads/app1/network",
+      "readable": true,
+      "source": "../../../../modules/spoke-network",
+      "source_dir": "../modules/spoke-network"
+    }
+  ],
+  "unit_dependencies": [
+    {
+      "dependent": "connectivity/dns",
+      "dependency": "connectivity/hub-network",
+      "ordering_only": true
+    },
+    {
+      "dependent": "connectivity/hub-network",
+      "dependency": "management/log-analytics",
+      "ordering_only": false
+    },
+    {
+      "dependent": "platform/policy",
+      "dependency": "platform/management-groups",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/aks",
+      "dependency": "management/log-analytics",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/aks",
+      "dependency": "workloads/app1/keyvault",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/aks",
+      "dependency": "workloads/app1/network",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/keyvault",
+      "dependency": "platform/policy",
+      "ordering_only": true
+    },
+    {
+      "dependent": "workloads/app1/keyvault",
+      "dependency": "workloads/app1/network",
+      "ordering_only": false
+    },
+    {
+      "dependent": "workloads/app1/network",
+      "dependency": "connectivity/hub-network",
+      "ordering_only": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "connectivity/dns:unit.unreadable",
+      "unit": "connectivity/dns",
+      "module": "",
+      "ref": "unit.unreadable",
+      "kind": "placeholder",
+      "layer": "terraform",
+      "placeholder": "unreadable_unit"
+    },
+    {
+      "id": "connectivity/hub-network:azurerm_firewall.hub",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "azurerm_firewall.hub",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:25",
+      "type": "azurerm_firewall",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "connectivity/hub-network:azurerm_monitor_diagnostic_setting.firewall",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "azurerm_monitor_diagnostic_setting.firewall",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:37",
+      "type": "azurerm_monitor_diagnostic_setting",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "connectivity/hub-network:azurerm_public_ip.firewall",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "azurerm_public_ip.firewall",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:19",
+      "type": "azurerm_public_ip",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "connectivity/hub-network:azurerm_resource_group.hub",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "azurerm_resource_group.hub",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:3",
+      "type": "azurerm_resource_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "connectivity/hub-network:azurerm_subnet.firewall",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "azurerm_subnet.firewall",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:13",
+      "type": "azurerm_subnet",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "connectivity/hub-network:azurerm_virtual_network.hub",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "azurerm_virtual_network.hub",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:7",
+      "type": "azurerm_virtual_network",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "connectivity/hub-network:output.firewall_private_ip",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "output.firewall_private_ip",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:43"
+    },
+    {
+      "id": "connectivity/hub-network:output.vnet_id",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "output.vnet_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:42"
+    },
+    {
+      "id": "connectivity/hub-network:terragrunt.dependency.law",
+      "unit": "connectivity/hub-network",
+      "module": "terragrunt",
+      "ref": "dependency.law",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "connectivity/hub-network/terragrunt.hcl:6"
+    },
+    {
+      "id": "connectivity/hub-network:terragrunt.local.location",
+      "unit": "connectivity/hub-network",
+      "module": "terragrunt",
+      "ref": "local.location",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "connectivity/hub-network:terragrunt.other-channels",
+      "unit": "connectivity/hub-network",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "connectivity/hub-network"
+    },
+    {
+      "id": "connectivity/hub-network:terragrunt.terraform.source",
+      "unit": "connectivity/hub-network",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "connectivity/hub-network/terragrunt.hcl:5"
+    },
+    {
+      "id": "connectivity/hub-network:var.location",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "var.location",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:1"
+    },
+    {
+      "id": "connectivity/hub-network:var.log_analytics_workspace_id",
+      "unit": "connectivity/hub-network",
+      "module": "",
+      "ref": "var.log_analytics_workspace_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/hub-network/main.tf:2"
+    },
+    {
+      "id": "management/log-analytics:azurerm_log_analytics_workspace.this",
+      "unit": "management/log-analytics",
+      "module": "",
+      "ref": "azurerm_log_analytics_workspace.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/log-analytics/main.tf:6",
+      "type": "azurerm_log_analytics_workspace",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "management/log-analytics:azurerm_resource_group.mgmt",
+      "unit": "management/log-analytics",
+      "module": "",
+      "ref": "azurerm_resource_group.mgmt",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/log-analytics/main.tf:2",
+      "type": "azurerm_resource_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "management/log-analytics:output.workspace_id",
+      "unit": "management/log-analytics",
+      "module": "",
+      "ref": "output.workspace_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/log-analytics/main.tf:11"
+    },
+    {
+      "id": "management/log-analytics:terragrunt.local.location",
+      "unit": "management/log-analytics",
+      "module": "terragrunt",
+      "ref": "local.location",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "management/log-analytics:terragrunt.other-channels",
+      "unit": "management/log-analytics",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "management/log-analytics"
+    },
+    {
+      "id": "management/log-analytics:terragrunt.terraform.source",
+      "unit": "management/log-analytics",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "management/log-analytics/terragrunt.hcl:5"
+    },
+    {
+      "id": "management/log-analytics:var.location",
+      "unit": "management/log-analytics",
+      "module": "",
+      "ref": "var.location",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/log-analytics/main.tf:1"
+    },
+    {
+      "id": "platform/management-groups:azurerm_management_group.landing_zones",
+      "unit": "platform/management-groups",
+      "module": "",
+      "ref": "azurerm_management_group.landing_zones",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/management-groups/main.tf:8",
+      "type": "azurerm_management_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "platform/management-groups:azurerm_management_group.platform",
+      "unit": "platform/management-groups",
+      "module": "",
+      "ref": "azurerm_management_group.platform",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/management-groups/main.tf:4",
+      "type": "azurerm_management_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "platform/management-groups:azurerm_management_group.root",
+      "unit": "platform/management-groups",
+      "module": "",
+      "ref": "azurerm_management_group.root",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/management-groups/main.tf:1",
+      "type": "azurerm_management_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "platform/management-groups:output.landing_zones_id",
+      "unit": "platform/management-groups",
+      "module": "",
+      "ref": "output.landing_zones_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/management-groups/main.tf:12"
+    },
+    {
+      "id": "platform/management-groups:terragrunt.local.location",
+      "unit": "platform/management-groups",
+      "module": "terragrunt",
+      "ref": "local.location",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "platform/management-groups:terragrunt.other-channels",
+      "unit": "platform/management-groups",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "platform/management-groups"
+    },
+    {
+      "id": "platform/management-groups:terragrunt.terraform.source",
+      "unit": "platform/management-groups",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "platform/management-groups/terragrunt.hcl:5"
+    },
+    {
+      "id": "platform/policy:azurerm_management_group_policy_assignment.allowed_locations",
+      "unit": "platform/policy",
+      "module": "",
+      "ref": "azurerm_management_group_policy_assignment.allowed_locations",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/policy/main.tf:8",
+      "type": "azurerm_management_group_policy_assignment",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "platform/policy:azurerm_policy_definition.allowed_locations",
+      "unit": "platform/policy",
+      "module": "",
+      "ref": "azurerm_policy_definition.allowed_locations",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/policy/main.tf:2",
+      "type": "azurerm_policy_definition",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "platform/policy:terragrunt.dependency.mg",
+      "unit": "platform/policy",
+      "module": "terragrunt",
+      "ref": "dependency.mg",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "platform/policy/terragrunt.hcl:6"
+    },
+    {
+      "id": "platform/policy:terragrunt.local.location",
+      "unit": "platform/policy",
+      "module": "terragrunt",
+      "ref": "local.location",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "platform/policy:terragrunt.other-channels",
+      "unit": "platform/policy",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "platform/policy"
+    },
+    {
+      "id": "platform/policy:terragrunt.terraform.source",
+      "unit": "platform/policy",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "platform/policy/terragrunt.hcl:5"
+    },
+    {
+      "id": "platform/policy:var.landing_zones_mg_id",
+      "unit": "platform/policy",
+      "module": "",
+      "ref": "var.landing_zones_mg_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/policy/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/aks:azurerm_kubernetes_cluster.this",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "azurerm_kubernetes_cluster.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:14",
+      "type": "azurerm_kubernetes_cluster",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/aks:azurerm_resource_group.aks",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "azurerm_resource_group.aks",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:5",
+      "type": "azurerm_resource_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/aks:azurerm_role_assignment.kv_secrets",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "azurerm_role_assignment.kv_secrets",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:33",
+      "type": "azurerm_role_assignment",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/aks:azurerm_user_assigned_identity.aks",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "azurerm_user_assigned_identity.aks",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:9",
+      "type": "azurerm_user_assigned_identity",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/aks:terragrunt.dependency.kv",
+      "unit": "workloads/app1/aks",
+      "module": "terragrunt",
+      "ref": "dependency.kv",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/aks/terragrunt.hcl:7"
+    },
+    {
+      "id": "workloads/app1/aks:terragrunt.dependency.law",
+      "unit": "workloads/app1/aks",
+      "module": "terragrunt",
+      "ref": "dependency.law",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/aks/terragrunt.hcl:8"
+    },
+    {
+      "id": "workloads/app1/aks:terragrunt.dependency.net",
+      "unit": "workloads/app1/aks",
+      "module": "terragrunt",
+      "ref": "dependency.net",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/aks/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/aks:terragrunt.local.location",
+      "unit": "workloads/app1/aks",
+      "module": "terragrunt",
+      "ref": "local.location",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/aks:terragrunt.other-channels",
+      "unit": "workloads/app1/aks",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/aks"
+    },
+    {
+      "id": "workloads/app1/aks:terragrunt.terraform.source",
+      "unit": "workloads/app1/aks",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/aks/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/aks:var.key_vault_id",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "var.key_vault_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:3"
+    },
+    {
+      "id": "workloads/app1/aks:var.location",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "var.location",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/aks:var.log_analytics_workspace_id",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "var.log_analytics_workspace_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:4"
+    },
+    {
+      "id": "workloads/app1/aks:var.subnet_id",
+      "unit": "workloads/app1/aks",
+      "module": "",
+      "ref": "var.subnet_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/aks/main.tf:2"
+    },
+    {
+      "id": "workloads/app1/keyvault:azurerm_key_vault.this",
+      "unit": "workloads/app1/keyvault",
+      "module": "",
+      "ref": "azurerm_key_vault.this",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/keyvault/main.tf:8",
+      "type": "azurerm_key_vault",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/keyvault:azurerm_private_endpoint.kv",
+      "unit": "workloads/app1/keyvault",
+      "module": "",
+      "ref": "azurerm_private_endpoint.kv",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/keyvault/main.tf:15",
+      "type": "azurerm_private_endpoint",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/keyvault:azurerm_resource_group.kv",
+      "unit": "workloads/app1/keyvault",
+      "module": "",
+      "ref": "azurerm_resource_group.kv",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/keyvault/main.tf:4",
+      "type": "azurerm_resource_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/keyvault:data.azurerm_client_config.current",
+      "unit": "workloads/app1/keyvault",
+      "module": "",
+      "ref": "data.azurerm_client_config.current",
+      "kind": "data",
+      "layer": "terraform",
+      "pos": "../modules/keyvault/main.tf:3",
+      "type": "azurerm_client_config",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/keyvault:output.key_vault_id",
+      "unit": "workloads/app1/keyvault",
+      "module": "",
+      "ref": "output.key_vault_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/keyvault/main.tf:27"
+    },
+    {
+      "id": "workloads/app1/keyvault:terragrunt.dependency.net",
+      "unit": "workloads/app1/keyvault",
+      "module": "terragrunt",
+      "ref": "dependency.net",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/keyvault/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/keyvault:terragrunt.local.location",
+      "unit": "workloads/app1/keyvault",
+      "module": "terragrunt",
+      "ref": "local.location",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/keyvault:terragrunt.other-channels",
+      "unit": "workloads/app1/keyvault",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/keyvault"
+    },
+    {
+      "id": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "unit": "workloads/app1/keyvault",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/keyvault/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/keyvault:var.location",
+      "unit": "workloads/app1/keyvault",
+      "module": "",
+      "ref": "var.location",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/keyvault/main.tf:1"
+    },
+    {
+      "id": "workloads/app1/keyvault:var.private_endpoint_subnet_id",
+      "unit": "workloads/app1/keyvault",
+      "module": "",
+      "ref": "var.private_endpoint_subnet_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/keyvault/main.tf:2"
+    },
+    {
+      "id": "workloads/app1/network:azurerm_resource_group.spoke",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "azurerm_resource_group.spoke",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:4",
+      "type": "azurerm_resource_group",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/network:azurerm_route_table.spoke",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "azurerm_route_table.spoke",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:32",
+      "type": "azurerm_route_table",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/network:azurerm_subnet.aks",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "azurerm_subnet.aks",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:14",
+      "type": "azurerm_subnet",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/network:azurerm_subnet.pe",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "azurerm_subnet.pe",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:20",
+      "type": "azurerm_subnet",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/network:azurerm_subnet_route_table_association.aks",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "azurerm_subnet_route_table_association.aks",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:43",
+      "type": "azurerm_subnet_route_table_association",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/network:azurerm_virtual_network.spoke",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "azurerm_virtual_network.spoke",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:8",
+      "type": "azurerm_virtual_network",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/network:azurerm_virtual_network_peering.to_hub",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "azurerm_virtual_network_peering.to_hub",
+      "kind": "resource",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:26",
+      "type": "azurerm_virtual_network_peering",
+      "provider_prefix": "azurerm"
+    },
+    {
+      "id": "workloads/app1/network:output.aks_subnet_id",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "output.aks_subnet_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:47"
+    },
+    {
+      "id": "workloads/app1/network:output.pe_subnet_id",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "output.pe_subnet_id",
+      "kind": "output",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:48"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.dependency.hub",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "dependency.hub",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/network/terragrunt.hcl:6"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.local.location",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "local.location",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "root.hcl:1"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.other-channels",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "other-channels",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/network"
+    },
+    {
+      "id": "workloads/app1/network:terragrunt.terraform.source",
+      "unit": "workloads/app1/network",
+      "module": "terragrunt",
+      "ref": "terraform.source",
+      "kind": "local",
+      "layer": "terragrunt",
+      "pos": "workloads/app1/network/terragrunt.hcl:5"
+    },
+    {
+      "id": "workloads/app1/network:var.firewall_private_ip",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "var.firewall_private_ip",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:3"
+    },
+    {
+      "id": "workloads/app1/network:var.hub_vnet_id",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "var.hub_vnet_id",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:2"
+    },
+    {
+      "id": "workloads/app1/network:var.location",
+      "unit": "workloads/app1/network",
+      "module": "",
+      "ref": "var.location",
+      "kind": "variable",
+      "layer": "terraform",
+      "pos": "../modules/spoke-network/main.tf:1"
+    }
+  ],
+  "edges": [
+    {
+      "dependency": "connectivity/hub-network:azurerm_firewall.hub",
+      "dependent": "connectivity/hub-network:azurerm_monitor_diagnostic_setting.firewall",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_firewall.hub",
+      "dependent": "connectivity/hub-network:output.firewall_private_ip",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_public_ip.firewall",
+      "dependent": "connectivity/hub-network:azurerm_firewall.hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_resource_group.hub",
+      "dependent": "connectivity/hub-network:azurerm_firewall.hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_resource_group.hub",
+      "dependent": "connectivity/hub-network:azurerm_public_ip.firewall",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_resource_group.hub",
+      "dependent": "connectivity/hub-network:azurerm_subnet.firewall",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_resource_group.hub",
+      "dependent": "connectivity/hub-network:azurerm_virtual_network.hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_subnet.firewall",
+      "dependent": "connectivity/hub-network:azurerm_firewall.hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_virtual_network.hub",
+      "dependent": "connectivity/hub-network:azurerm_subnet.firewall",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:azurerm_virtual_network.hub",
+      "dependent": "connectivity/hub-network:output.vnet_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:output.firewall_private_ip",
+      "dependent": "workloads/app1/network:var.firewall_private_ip",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:output.vnet_id",
+      "dependent": "workloads/app1/network:var.hub_vnet_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.dependency.law",
+      "dependent": "connectivity/hub-network:var.log_analytics_workspace_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.local.location",
+      "dependent": "connectivity/hub-network:var.location",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:azurerm_firewall.hub",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:azurerm_monitor_diagnostic_setting.firewall",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:azurerm_public_ip.firewall",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:azurerm_resource_group.hub",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:azurerm_subnet.firewall",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:azurerm_virtual_network.hub",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:output.firewall_private_ip",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:output.vnet_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:var.location",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:terragrunt.terraform.source",
+      "dependent": "connectivity/hub-network:var.log_analytics_workspace_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:var.location",
+      "dependent": "connectivity/hub-network:azurerm_firewall.hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:var.location",
+      "dependent": "connectivity/hub-network:azurerm_public_ip.firewall",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:var.location",
+      "dependent": "connectivity/hub-network:azurerm_resource_group.hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:var.location",
+      "dependent": "connectivity/hub-network:azurerm_virtual_network.hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "connectivity/hub-network:var.log_analytics_workspace_id",
+      "dependent": "connectivity/hub-network:azurerm_monitor_diagnostic_setting.firewall",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:azurerm_log_analytics_workspace.this",
+      "dependent": "management/log-analytics:output.workspace_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:azurerm_resource_group.mgmt",
+      "dependent": "management/log-analytics:azurerm_log_analytics_workspace.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:output.workspace_id",
+      "dependent": "connectivity/hub-network:var.log_analytics_workspace_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:output.workspace_id",
+      "dependent": "workloads/app1/aks:var.log_analytics_workspace_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:terragrunt.local.location",
+      "dependent": "management/log-analytics:var.location",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:terragrunt.terraform.source",
+      "dependent": "management/log-analytics:azurerm_log_analytics_workspace.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:terragrunt.terraform.source",
+      "dependent": "management/log-analytics:azurerm_resource_group.mgmt",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:terragrunt.terraform.source",
+      "dependent": "management/log-analytics:output.workspace_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:terragrunt.terraform.source",
+      "dependent": "management/log-analytics:var.location",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:var.location",
+      "dependent": "management/log-analytics:azurerm_log_analytics_workspace.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "management/log-analytics:var.location",
+      "dependent": "management/log-analytics:azurerm_resource_group.mgmt",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:azurerm_management_group.landing_zones",
+      "dependent": "platform/management-groups:output.landing_zones_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:azurerm_management_group.root",
+      "dependent": "platform/management-groups:azurerm_management_group.landing_zones",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:azurerm_management_group.root",
+      "dependent": "platform/management-groups:azurerm_management_group.platform",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:output.landing_zones_id",
+      "dependent": "platform/policy:var.landing_zones_mg_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:terragrunt.terraform.source",
+      "dependent": "platform/management-groups:azurerm_management_group.landing_zones",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:terragrunt.terraform.source",
+      "dependent": "platform/management-groups:azurerm_management_group.platform",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:terragrunt.terraform.source",
+      "dependent": "platform/management-groups:azurerm_management_group.root",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "platform/management-groups:terragrunt.terraform.source",
+      "dependent": "platform/management-groups:output.landing_zones_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "platform/policy:azurerm_policy_definition.allowed_locations",
+      "dependent": "platform/policy:azurerm_management_group_policy_assignment.allowed_locations",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "platform/policy:terragrunt.dependency.mg",
+      "dependent": "platform/policy:var.landing_zones_mg_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "platform/policy:terragrunt.terraform.source",
+      "dependent": "platform/policy:azurerm_management_group_policy_assignment.allowed_locations",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "platform/policy:terragrunt.terraform.source",
+      "dependent": "platform/policy:azurerm_policy_definition.allowed_locations",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "platform/policy:terragrunt.terraform.source",
+      "dependent": "platform/policy:var.landing_zones_mg_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "platform/policy:var.landing_zones_mg_id",
+      "dependent": "platform/policy:azurerm_management_group_policy_assignment.allowed_locations",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:azurerm_resource_group.aks",
+      "dependent": "workloads/app1/aks:azurerm_kubernetes_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:azurerm_resource_group.aks",
+      "dependent": "workloads/app1/aks:azurerm_user_assigned_identity.aks",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:azurerm_user_assigned_identity.aks",
+      "dependent": "workloads/app1/aks:azurerm_kubernetes_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:azurerm_user_assigned_identity.aks",
+      "dependent": "workloads/app1/aks:azurerm_role_assignment.kv_secrets",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.dependency.kv",
+      "dependent": "workloads/app1/aks:var.key_vault_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.dependency.law",
+      "dependent": "workloads/app1/aks:var.log_analytics_workspace_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.dependency.net",
+      "dependent": "workloads/app1/aks:var.subnet_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.local.location",
+      "dependent": "workloads/app1/aks:var.location",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:azurerm_kubernetes_cluster.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:azurerm_resource_group.aks",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:azurerm_role_assignment.kv_secrets",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:azurerm_user_assigned_identity.aks",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:var.key_vault_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:var.location",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:var.log_analytics_workspace_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:terragrunt.terraform.source",
+      "dependent": "workloads/app1/aks:var.subnet_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:var.key_vault_id",
+      "dependent": "workloads/app1/aks:azurerm_role_assignment.kv_secrets",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:var.location",
+      "dependent": "workloads/app1/aks:azurerm_kubernetes_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:var.location",
+      "dependent": "workloads/app1/aks:azurerm_resource_group.aks",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:var.location",
+      "dependent": "workloads/app1/aks:azurerm_user_assigned_identity.aks",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:var.log_analytics_workspace_id",
+      "dependent": "workloads/app1/aks:azurerm_kubernetes_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/aks:var.subnet_id",
+      "dependent": "workloads/app1/aks:azurerm_kubernetes_cluster.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:azurerm_key_vault.this",
+      "dependent": "workloads/app1/keyvault:azurerm_private_endpoint.kv",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:azurerm_key_vault.this",
+      "dependent": "workloads/app1/keyvault:output.key_vault_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:azurerm_resource_group.kv",
+      "dependent": "workloads/app1/keyvault:azurerm_key_vault.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:azurerm_resource_group.kv",
+      "dependent": "workloads/app1/keyvault:azurerm_private_endpoint.kv",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:data.azurerm_client_config.current",
+      "dependent": "workloads/app1/keyvault:azurerm_key_vault.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:output.key_vault_id",
+      "dependent": "workloads/app1/aks:var.key_vault_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.dependency.net",
+      "dependent": "workloads/app1/keyvault:var.private_endpoint_subnet_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.local.location",
+      "dependent": "workloads/app1/keyvault:var.location",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "dependent": "workloads/app1/keyvault:azurerm_key_vault.this",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "dependent": "workloads/app1/keyvault:azurerm_private_endpoint.kv",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "dependent": "workloads/app1/keyvault:azurerm_resource_group.kv",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "dependent": "workloads/app1/keyvault:data.azurerm_client_config.current",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "dependent": "workloads/app1/keyvault:output.key_vault_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "dependent": "workloads/app1/keyvault:var.location",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "dependent": "workloads/app1/keyvault:var.private_endpoint_subnet_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:var.location",
+      "dependent": "workloads/app1/keyvault:azurerm_key_vault.this",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:var.location",
+      "dependent": "workloads/app1/keyvault:azurerm_private_endpoint.kv",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:var.location",
+      "dependent": "workloads/app1/keyvault:azurerm_resource_group.kv",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/keyvault:var.private_endpoint_subnet_id",
+      "dependent": "workloads/app1/keyvault:azurerm_private_endpoint.kv",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_resource_group.spoke",
+      "dependent": "workloads/app1/network:azurerm_route_table.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_resource_group.spoke",
+      "dependent": "workloads/app1/network:azurerm_subnet.aks",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_resource_group.spoke",
+      "dependent": "workloads/app1/network:azurerm_subnet.pe",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_resource_group.spoke",
+      "dependent": "workloads/app1/network:azurerm_virtual_network.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_resource_group.spoke",
+      "dependent": "workloads/app1/network:azurerm_virtual_network_peering.to_hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_route_table.spoke",
+      "dependent": "workloads/app1/network:azurerm_subnet_route_table_association.aks",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_subnet.aks",
+      "dependent": "workloads/app1/network:azurerm_subnet_route_table_association.aks",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_subnet.aks",
+      "dependent": "workloads/app1/network:output.aks_subnet_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_subnet.pe",
+      "dependent": "workloads/app1/network:output.pe_subnet_id",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_virtual_network.spoke",
+      "dependent": "workloads/app1/network:azurerm_subnet.aks",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_virtual_network.spoke",
+      "dependent": "workloads/app1/network:azurerm_subnet.pe",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:azurerm_virtual_network.spoke",
+      "dependent": "workloads/app1/network:azurerm_virtual_network_peering.to_hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:output.aks_subnet_id",
+      "dependent": "workloads/app1/aks:var.subnet_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:output.pe_subnet_id",
+      "dependent": "workloads/app1/keyvault:var.private_endpoint_subnet_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.dependency.hub",
+      "dependent": "workloads/app1/network:var.firewall_private_ip",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.dependency.hub",
+      "dependent": "workloads/app1/network:var.hub_vnet_id",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.local.location",
+      "dependent": "workloads/app1/network:var.location",
+      "reasons": [
+        "unit_input"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:azurerm_resource_group.spoke",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:azurerm_route_table.spoke",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:azurerm_subnet.aks",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:azurerm_subnet.pe",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:azurerm_subnet_route_table_association.aks",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:azurerm_virtual_network.spoke",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:azurerm_virtual_network_peering.to_hub",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:output.aks_subnet_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:output.pe_subnet_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:var.firewall_private_ip",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:var.hub_vnet_id",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:terragrunt.terraform.source",
+      "dependent": "workloads/app1/network:var.location",
+      "reasons": [
+        "widened"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:var.firewall_private_ip",
+      "dependent": "workloads/app1/network:azurerm_route_table.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:var.hub_vnet_id",
+      "dependent": "workloads/app1/network:azurerm_virtual_network_peering.to_hub",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:var.location",
+      "dependent": "workloads/app1/network:azurerm_resource_group.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:var.location",
+      "dependent": "workloads/app1/network:azurerm_route_table.spoke",
+      "reasons": [
+        "reference"
+      ]
+    },
+    {
+      "dependency": "workloads/app1/network:var.location",
+      "dependent": "workloads/app1/network:azurerm_virtual_network.spoke",
+      "reasons": [
+        "reference"
+      ]
+    }
+  ],
+  "widenings": [
+    {
+      "at": "connectivity/dns:unit.unreadable",
+      "why": "unit could not be read: remote source \"Azure/avm-res-network-privatednszone/azurerm\": map \"azure/avm-res-network-privatednszone/azurerm\" to a local clone with --source-map",
+      "reaches_nodes": 0
+    },
+    {
+      "at": "connectivity/hub-network:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 10
+    },
+    {
+      "at": "management/log-analytics:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 4
+    },
+    {
+      "at": "platform/management-groups:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 4
+    },
+    {
+      "at": "platform/policy:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 3
+    },
+    {
+      "at": "workloads/app1/aks:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 8
+    },
+    {
+      "at": "workloads/app1/keyvault:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 7
+    },
+    {
+      "at": "workloads/app1/network:terragrunt.terraform.source",
+      "why": "terraform.source (module revision): a change to it puts the whole unit in the blast",
+      "reaches_nodes": 12
+    }
+  ],
+  "unresolved": [
+    {
+      "node": "platform/management-groups:var.location",
+      "references": [
+        "(dependent missing) <- platform/management-groups:terragrunt.local.location"
+      ]
+    },
+    {
+      "node": "platform/policy:var.location",
+      "references": [
+        "(dependent missing) <- platform/policy:terragrunt.local.location"
+      ]
+    }
+  ],
+  "unreadable_units": [
+    {
+      "unit": "connectivity/dns",
+      "error": "remote source \"Azure/avm-res-network-privatednszone/azurerm\": map \"azure/avm-res-network-privatednszone/azurerm\" to a local clone with --source-map",
+      "dependencies_known": true
+    }
+  ],
+  "not_read": [],
+  "advisory": "advisory: value-coupled references, external code and drift are not modelled"
+}

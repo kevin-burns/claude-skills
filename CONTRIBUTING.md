@@ -89,6 +89,7 @@ guarantee.
 | [azadvertizer](./azadvertizer) | `azadv` | uv-or-python3 | stdlib-only; name avoids the `az` CLI |
 | [terraform-registry](./terraform-registry) | `tfreg` | `uv run python` or python3 | stdlib-only; name avoids the `terraform` CLI |
 | [docs-lookup](./docs-lookup) | `docslook` | `uv run python` or python3 | stdlib-only |
+| [iac-diagram](./iac-diagram) | `iacd` | `uv run python` or python3 | stdlib-only; reads `tgreach graph --json` |
 | [tofu-registry](./tofu-registry) | `tofureg` | `uv run python` or python3 | stdlib-only; name avoids the `tofu` CLI |
 | [source-snapshot](./source-snapshot) | `srcsnap` | `uv run python` or python3 | stdlib-only |
 | [pg-capacity](./pg-capacity) | `pgcap` | uv-only | PEP 723 psycopg dep (only `measure` uses it) |

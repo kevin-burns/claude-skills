@@ -2,7 +2,7 @@
 
 ![claude-skills banner](images/banner.webp)
 
-Thirty-five [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
+Thirty-six [Agent Skills](https://agentskills.io) and nine subagents I build and maintain,
 kept public so they can be versioned and shared. A skill is a directory with a `SKILL.md`;
 some bundle scripts, evals or reference files. A **subagent** is a different thing: a separate
 assistant, with its own tools and model, that the main session hands a self-contained job to
@@ -33,8 +33,8 @@ Three ways in. Pick by whether you want **all of them or one**, and **a snapshot
 
 | | you get | updates |
 |---|---|---|
-| **Claude Code plugin** | all 35 skills + 9 subagents | `/plugin marketplace update`, deliberate |
-| **Codex plugin** | all 35 skills | `codex plugin marketplace update`, deliberate |
+| **Claude Code plugin** | all 36 skills + 9 subagents | `/plugin marketplace update`, deliberate |
+| **Codex plugin** | all 36 skills | `codex plugin marketplace update`, deliberate |
 | **Symlink** | whichever you pick | instant — it is a live link to this repo |
 
 ### Claude Code — the whole set
@@ -67,7 +67,7 @@ ln -s "$(pwd)/agents/fact-verifier.md" ~/.claude/agents/fact-verifier.md
 
 Symlinking keeps this repo the single source of truth — edits here are picked up immediately.
 Take this path if you're editing the skills as well as using them, or if you want two of them
-rather than thirty-five.
+rather than thirty-six.
 
 [OpenCode](https://opencode.ai/docs/skills/) needs no separate step: it already scans
 `~/.claude/skills/` and `~/.agents/skills/`, so a symlink made for either of the others is
@@ -100,7 +100,7 @@ instead.
 - **It copies.** A plugin install is a snapshot in the harness's cache, not a live link.
   Editing this repo afterwards changes nothing until you update.
 - **It costs context.** Every skill's description loads in every session so the model can
-  decide when to reach for one — about **6.3k tokens always-on** for the full set, before any
+  decide when to reach for one — about **6.4k tokens always-on** for the full set, before any
   skill fires. `claude plugin details claude-skills` prints the per-skill breakdown. If you
   want two or three of these, symlink those instead.
 
@@ -108,7 +108,7 @@ instead.
 
 Three of these skills also live in a repo of their own, published from here on every merge.
 The reason is audience: someone looking for a Ghost publishing tool or a Terragrunt reference
-is not going to find it inside one person's collection of thirty-five skills, and the competing
+is not going to find it inside one person's collection of thirty-six skills, and the competing
 tools for both are standalone. Each mirror is a working plugin in its own right.
 
 | skill | repo | who it is for |
@@ -172,6 +172,7 @@ Making a picture, and making it the right size and format for where it goes.
 |---|---|---|
 | [nano-banana-pro-json](./nano-banana-pro-json) | Generate/edit images with Google's Nano Banana models (Nano Banana 3 by default, Pro on request) with structured JSON control + photographic style presets, plus recipes for logos (with a free raster→SVG trace), product/e-commerce shots, and infographics — each with honest boundaries | Google Gemini image API |
 | [excalidraw-diagram](./excalidraw-diagram) | Generate Excalidraw diagrams that argue visually, with a render→view→fix loop (engine fetched once from a pinned, sha256-verified release, then offline) and optional cloud-icon (AWS/Azure/GCP) ingestion | [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT; engine fetched at first render, fonts vendored); design forked from [coleam00](https://github.com/coleam00/excalidraw-diagram-skill); icon approach from [awesome-copilot](https://github.com/github/awesome-copilot) (MIT) |
+| [iac-diagram](./iac-diagram) | Draw an editable draw.io architecture diagram of a Terraform/OpenTofu/Terragrunt codebase from the code: landing-zone bands, official cloud icons, real output-to-input links, unread parts faded. Azure in this version | [tgreach](https://github.com/kevin-burns/tgreach) `graph --json`; [draw.io](https://www.drawio.com) CLI for routing and export |
 | [convert-to-webp](./convert-to-webp) | Convert images to WebP for web projects | [libwebp](https://developers.google.com/speed/webp) `cwebp` / macOS `sips` |
 | [social-image-prep](./social-image-prep) | Resize and format images for social platforms | `sips` / [ImageMagick](https://imagemagick.org) / [Pillow](https://python-pillow.org) |
 
@@ -306,6 +307,7 @@ Several agents ship a deterministic behavioral eval under `agents/<name>/evals/`
 - **cv-evidence-base** — **nothing to install.** `pyproject.toml` declares `dependencies = []`; the only dev dependency is `pytest`, for this repo's own tests. You supply the CV and the material it was compressed from. Pairs with `cv-and-human` and `cv-cover-letter`, which read the evidence base it produces.
 - **docs-lookup** — **nothing to install**: Python 3.11+ standard library (`uv run` or `python3`) and network access to `platform.claude.com` and `code.claude.com`. Dated copies go to `~/.cache/docs-lookup` unless `--cache-dir` or `DOCS_LOOKUP_CACHE` says otherwise.
 - **dev-fleet** — no tooling; it's an orchestration playbook for the agents above.
+- **iac-diagram** — [tgreach](https://github.com/kevin-burns/tgreach) v0.2.0+ (`brew install kevin-burns/tap/tgreach`) to read the code; the skill itself is Python 3.10+ standard library (`uv run` or `python3`). The [draw.io desktop app](https://www.drawio.com) only for edge routing and PNG/SVG/PDF export; the `.drawio` file needs nothing. No state, plan or cloud credentials.
 - **excalidraw-diagram** — `uv` plus a one-time `uv run playwright install chromium`. Fonts are vendored under `references/vendor/`; the Excalidraw render engine is fetched once on first render from a pinned, sha256-verified GitHub Release (see `references/vendor/bundle.lock.json`), then cached and served locally — so the first render needs network, subsequent renders are offline. No Node needed at render time; Node + npm are needed only to re-vendor and republish a newer Excalidraw version via `references/scripts/vendor.sh`. Optional cloud/architecture icons (AWS/Azure/GCP/K8s) use user-supplied `.excalidrawlib` files ingested by stdlib scripts — no extra tooling; sets aren't bundled (own licenses).
 - **frontier-rounds** — **nothing.** Prose all the way down. Two optional integrations, both degrading cleanly if absent: it reads the `nano` files from `software-design-rules` when a question turns on a design decision, and it can dispatch a sub-agent for read-only environment lookups.
 - **ghost-publish** — the `ghst` CLI installed separately and already authenticating (`npm i -g @tryghost/ghst`, then `GHOST_URL` and `GHOST_STAFF_ACCESS_TOKEN` in the environment). The skill's own scripts are **standard library only**, Python 3.12+, and never call Ghost — they read files and compare them. `ghst` is beta and the behaviour here was verified against **0.16.6**; `scripts/preflight.py` warns on version drift and names what to re-verify, with `--strict` for CI.
