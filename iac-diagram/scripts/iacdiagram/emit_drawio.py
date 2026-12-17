@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 
+from .layout import GROUP_HEAD
 from .model import Box, Placed
 
 BAND_FILLS = ["#eef3f8", "#f1f6ee", "#f7f2ec", "#f2eff7", "#f7f7f4", "#eef6f6"]
@@ -54,11 +55,19 @@ def emit(placed: Placed) -> str:
             placed.band_boxes[band.name]))
 
     for i, g in enumerate(sorted(placed.group_boxes), start=1):
+        box = placed.group_boxes[g]
+        # The frame has no label of its own: its title is a separate text cell over the frame's head, so
+        # draw.io's router (libavoid, `--layout orthogonalEdge`) sees the title as an obstacle and takes
+        # lines around it. A label on the frame cell is not an obstacle, and lines ran through it.
         cells.append(_vertex(
-            f"g{i}", html.escape(g, quote=False),
-            "rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9aa9b8;dashed=1;"
-            "align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fontColor=#5a6b7c;",
-            placed.group_boxes[g]))
+            f"g{i}", "",
+            "rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9aa9b8;dashed=1;",
+            box))
+        cells.append(_vertex(
+            f"gt{i}", html.escape(g, quote=False),
+            "text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fontColor=#5a6b7c;"
+            "whiteSpace=wrap;",
+            Box(box.x, box.y, box.w, GROUP_HEAD)))
 
     ids = {}
     nodes = {n.id: n for n in d.nodes}
@@ -66,12 +75,13 @@ def emit(placed: Placed) -> str:
         ids[nid] = f"n{i}"
         n = nodes[nid]
         value = _label((n.label, "b"), (n.sublabel, ""), (n.note, "i"))
-        if n.service:
+        if n.service and n.service.style:
             # labelPerimeter=1: draw.io's router (libavoid, `--layout orthogonalEdge`) then treats the label
             # under the icon as an obstacle, so lines go around the text instead of through it
-            style = ("image;aspect=fixed;html=1;align=center;verticalAlign=top;verticalLabelPosition=bottom;"
+            style = (n.service.style +
+                     "aspect=fixed;html=1;align=center;verticalAlign=top;verticalLabelPosition=bottom;"
                      "labelPerimeter=1;"
-                     f"labelBackgroundColor=none;fontSize=11;whiteSpace=wrap;labelWidth={LABEL_W};image={n.service.icon};")
+                     f"labelBackgroundColor=none;fontSize=11;whiteSpace=wrap;labelWidth={LABEL_W};")
             if not n.certain:
                 style += "opacity=45;"
             box = placed.node_boxes[nid]

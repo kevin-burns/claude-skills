@@ -2,7 +2,7 @@
 """Draw an editable draw.io architecture diagram from `tgreach graph --json` output.
 
     tgreach graph --live live --json > graph.json
-    diagram.py graph.json -o architecture.drawio [--level unit|resource] [--landscape] [--title T] [--cloud azure]
+    diagram.py graph.json -o architecture.drawio [--level unit|resource] [--landscape] [--title T] [--cloud C]
 
 Standard library only. Writes the .drawio file; what was decided and what was left out goes
 to stderr, so a reviewer can see why each unit sits where it does.
@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--landscape", action="store_true",
                     help="bands side by side as columns, for a slide (default: stacked, for a document)")
     ap.add_argument("--title", default=None, help="diagram title (default: Architecture)")
-    ap.add_argument("--cloud", help="pack to use when the estate mixes clouds (azure, ...)")
+    ap.add_argument("--cloud", help="pack to use when the estate mixes clouds (azure, aws, gcp)")
     args = ap.parse_args(argv)
 
     try:
@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     found = ", ".join(f"{k} ({v})" for k, v in votes.most_common())
                     print(f"refused: more than one cloud in this estate: {found}. "
-                          "One cloud per diagram in this version; pass --cloud.", file=sys.stderr)
+                          "One cloud per diagram; pass --cloud.", file=sys.stderr)
                 return 1
     except (read.GraphError, classify.PackError) as exc:
         print(f"refused: {exc}", file=sys.stderr)

@@ -34,6 +34,12 @@ def _shareable(text: str) -> str:
     return _ABS_PATH.sub("…/", text)
 
 
+def _icon_decision(svc: Service | None) -> str:
+    if svc is None:
+        return "none (no classified resource)"
+    return svc.label if svc.icon else f"none ({svc.label} has no icon in the pack)"
+
+
 def _last(name: str) -> str:
     return name.rsplit("/", 1)[-1]
 
@@ -108,7 +114,7 @@ def build_unit_level(graph: Graph, pack: Pack, title: str) -> Diagram:
             id=f"u:{u.name}", label=_last(u.name), sublabel=u.name.rsplit("/", 1)[0] if "/" in u.name else "",
             service=svc, band=bands[u.name], group="", certain=u.readable, note=note,
         ))
-        decisions.append(f"{u.name}: icon {svc.label if svc else 'none (no classified resource)'}")
+        decisions.append(f"{u.name}: icon {_icon_decision(svc)}")
     unreadable = {u.name for u in graph.units if not u.readable}
     edges = sorted({
         DEdge(f"u:{d.dependency}", f"u:{d.dependent}", d.ordering_only,

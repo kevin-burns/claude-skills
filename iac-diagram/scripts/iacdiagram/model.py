@@ -72,9 +72,10 @@ class Graph:
 class Service:
     key: str
     label: str
-    icon: str
+    icon: str | None  # the library reference (a URL or a shape name); None: classified, but no icon was found for it
     band: str | None
     rank: int
+    style: str = ""  # the draw.io style that draws the icon; empty when there is no icon
 
 
 @dataclass

@@ -27,6 +27,15 @@ class Pack:
         self.providers = set(doc["providers"])
         self.source_hints = [re.compile(h) for h in doc.get("module_source_hints", [])]
         self.icon_base = doc["icon_base"]
+        self.icon_forms: dict[str, str] = doc["icon_forms"]
+        self.default_form = doc["default_form"]
+        # Embedded-image icons live in their own data file, named by the pack, keyed by upstream title.
+        self.image_data: dict[str, str] = {}
+        if "image_data" in doc:
+            icons = json.loads((PACK_DIR / doc["image_data"]).read_text(encoding="utf-8"))["icons"]
+            self.image_data = {i["title"]: i["svg_base64"] for i in icons}
+        if self.default_form not in self.icon_forms:
+            raise PackError(f"pack {self.name}: default_form {self.default_form} is not in icon_forms")
         self.bands = [Band(b["name"], b["label"]) for b in doc["bands"]]
         self.band_names = [b.name for b in self.bands]
         self.path_keywords = {b["name"]: set(b["path_keywords"]) for b in doc["bands"]}
@@ -37,7 +46,8 @@ class Pack:
         self.by_type: dict[str, Service] = {}
         self.by_module: list[tuple[str, Service]] = []
         for key, s in sorted(doc["services"].items()):
-            svc = Service(key, s["label"], self.icon_base + s["icon"], s.get("band"), int(s["rank"]))
+            icon, style = self._icon(key, s)
+            svc = Service(key, s["label"], icon, s.get("band"), int(s["rank"]), style)
             if svc.band is not None and svc.band not in self.band_names:
                 raise PackError(f"pack {self.name}: service {key} names unknown band {svc.band}")
             self.services[key] = svc
@@ -54,6 +64,31 @@ class Pack:
                 raise PackError(f"pack {self.name}: fold_into {inner} -> {outer} names an unknown service")
         if self.default_band not in self.band_names:
             raise PackError(f"pack {self.name}: default_band {self.default_band} is not a band")
+
+    def _icon(self, key: str, s: dict) -> tuple[str | None, str]:
+        """The icon reference and its draw.io style, from the service's form template.
+
+        A form is a style template with {icon} and, for the coloured AWS and Google stencils, {color}.
+        A service with an "image" (a title in the pack's image data) is drawn from that embedded SVG instead."""
+        if s.get("image"):
+            title = s["image"]
+            if "embedded" not in self.icon_forms:
+                raise PackError(f"pack {self.name}: service {key} names an image, but the pack has no embedded form")
+            if s["icon"] is not None:
+                raise PackError(f"pack {self.name}: service {key} names both a stencil icon and an image")
+            if title not in self.image_data:
+                raise PackError(f"pack {self.name}: service {key} names image {title!r}, not in the image data")
+            return f"image:{title}", self.icon_forms["embedded"].format(data=self.image_data[title])
+        if s["icon"] is None:
+            return None, ""
+        form = s.get("form", self.default_form)
+        if form not in self.icon_forms:
+            raise PackError(f"pack {self.name}: service {key} names unknown icon form {form}")
+        icon = self.icon_base + s["icon"]
+        color = s.get("color", "")
+        if "{color}" in self.icon_forms[form] and not color:
+            raise PackError(f"pack {self.name}: service {key} uses form {form}, which needs a color")
+        return icon, self.icon_forms[form].format(icon=icon, color=color)
 
     def service_for_type(self, rtype: str) -> Service | None:
         return self.by_type.get(rtype)
