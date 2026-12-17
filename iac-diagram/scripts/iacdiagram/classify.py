@@ -29,6 +29,11 @@ class Pack:
         self.icon_base = doc["icon_base"]
         self.icon_forms: dict[str, str] = doc["icon_forms"]
         self.default_form = doc["default_form"]
+        # Embedded-image icons live in their own data file, named by the pack, keyed by upstream title.
+        self.image_data: dict[str, str] = {}
+        if "image_data" in doc:
+            icons = json.loads((PACK_DIR / doc["image_data"]).read_text(encoding="utf-8"))["icons"]
+            self.image_data = {i["title"]: i["svg_base64"] for i in icons}
         if self.default_form not in self.icon_forms:
             raise PackError(f"pack {self.name}: default_form {self.default_form} is not in icon_forms")
         self.bands = [Band(b["name"], b["label"]) for b in doc["bands"]]
@@ -63,7 +68,17 @@ class Pack:
     def _icon(self, key: str, s: dict) -> tuple[str | None, str]:
         """The icon reference and its draw.io style, from the service's form template.
 
-        A form is a style template with {icon} and, for the coloured AWS and Google stencils, {color}."""
+        A form is a style template with {icon} and, for the coloured AWS and Google stencils, {color}.
+        A service with an "image" (a title in the pack's image data) is drawn from that embedded SVG instead."""
+        if s.get("image"):
+            title = s["image"]
+            if "embedded" not in self.icon_forms:
+                raise PackError(f"pack {self.name}: service {key} names an image, but the pack has no embedded form")
+            if s["icon"] is not None:
+                raise PackError(f"pack {self.name}: service {key} names both a stencil icon and an image")
+            if title not in self.image_data:
+                raise PackError(f"pack {self.name}: service {key} names image {title!r}, not in the image data")
+            return f"image:{title}", self.icon_forms["embedded"].format(data=self.image_data[title])
         if s["icon"] is None:
             return None, ""
         form = s.get("form", self.default_form)

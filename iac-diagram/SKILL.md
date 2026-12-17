@@ -26,7 +26,8 @@ Two tools, split on purpose:
   where its CLI lives on each platform). Azure icons are draw.io's azure2 library, referenced by
   URL on app.diagrams.net, so opening or exporting the file needs that host reachable. AWS and
   Google Cloud icons are draw.io's built-in shapes (`mxgraph.aws4.*`, `mxgraph.gcp3.*`), named in
-  the file, not fetched by URL.
+  the file, not fetched by URL; the Google Cloud services without a built-in shape carry an
+  embedded SVG in the file.
 
 **Three cloud packs: Azure, AWS and Google Cloud.** The pack is chosen by the resource-type
 prefix (`azurerm_`, `azapi_`, `azuread_`, `azuredevops_` for Azure; `aws_`; `google_`), and by the module
@@ -107,7 +108,7 @@ them on a dense estate, and `--level unit` is the cure for a resource diagram th
 
 - **Bands** follow each cloud's own landing-zone guidance, cited in `packs/<cloud>.json`:
   Azure's landing zone reference architecture (governance, management, identity, connectivity,
-  workload landing zones); AWS's recommended organizational units (organization and governance,
+  workload landing zones); AWS's recommended organizational units (management account,
   Security OU, Infrastructure OU, Workloads OU); Google Cloud's landing zone elements (resource
   hierarchy and policy, identity, security controls, monitoring and logging, network, workloads
   in service projects). A unit's band comes from the first directory name that names one, then
@@ -134,13 +135,19 @@ them on a dense estate, and `--level unit` is the cure for a resource diagram th
 - **Parse HCL.** Anything the diagram needs that the graph does not carry is a request to
   tgreach.
 - **Guess an icon.** Every icon in a pack was looked up in draw.io's library and probed;
-  an unknown type gets a plain box with its type name, never a lookalike icon. The Google Cloud
-  pack has icons for only ten products: the other Google Cloud icons in draw.io's index are
-  embedded images (which the pack does not use) or generic glyphs, so only those ten had a named
-  product shape. Every other Google Cloud service is classified into its band and drawn as a
-  plain box named for the service.
+  an unknown type gets a plain box with its type name, never a lookalike icon. Google Cloud
+  has two sources: 11 of its 36 services use draw.io's named `mxgraph.gcp3.*` product shapes, and
+  18 more (15 distinct icons) are embedded SVGs from draw.io's own `gcpicons` library, kept in
+  `scripts/packs/icons/gcp-icons.json` with the pinned upstream commit and checked against it
+  by the network test. The other 7 (Cloud Identity group, Organization policy, VPC peering,
+  Secret Manager, Service account, Subnetwork, VPC Service Controls) have no matching icon in either
+  library and are drawn as plain boxes named for the service.
 - **Draw uncertainty as fact.** Unreadable units, opaque modules and widened links are faded
   or dashed, and listed under the diagram.
+
+Before adding a service or questioning a band, read the cloud's reference: `references/azure.md`,
+`references/aws.md` or `references/gcp.md` give each band's source, each service's band and how
+well the documentation supports it, and what the documentation does not settle.
 
 Adding a service or a cloud is a pack edit: `scripts/packs/<cloud>.json`, then
 `IACDIAGRAM_NETWORK=1 python3 -m unittest discover -s tests` from `scripts/` to probe every

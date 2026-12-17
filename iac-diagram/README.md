@@ -41,17 +41,21 @@ draw.io CLI: orthogonal routing, PNG/SVG/PDF export
 - **Icons are looked up, never guessed.** Azure icons are draw.io's azure2 library, each URL probed
   by a network test. AWS and Google Cloud icons are draw.io's built-in shapes (`mxgraph.aws4.*`,
   `mxgraph.gcp3.*`); the network test checks every shape name and colour against draw.io's own
-  shape index. Each test has a made-up name as the negative control. A service with no icon in
+  shape index. Google Cloud services with no built-in shape use SVGs embedded from draw.io's own
+  `gcpicons` library (jgraph/drawio, Apache-2.0 code, Google's artwork), and the network test checks each
+  against the pinned upstream file. Each test has a made-up name as the negative control. A service with no icon in
   draw.io's library is drawn as a plain box named for the service.
 - **Bands** follow each cloud's own guidance, cited in its pack:
   Microsoft's
   [Azure landing zone reference architecture](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/);
   AWS's [recommended organizational units](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/recommended-ous-and-accounts.html)
-  (Security, Infrastructure, Workloads); Google's
+  (Management account, Security, Infrastructure, Workloads); Google's
   [landing zone design](https://cloud.google.com/architecture/landing-zones) (resource hierarchy,
   identity, security controls, monitoring and logging, network, service projects).
   A unit's band comes from its directory name first (`workloads/app1/network` is a workload,
   though a virtual network alone would not say so), then from its highest-ranked resource.
+  The grounding for each cloud, service by service, is in [`references/azure.md`](references/azure.md),
+  [`references/aws.md`](references/aws.md) and [`references/gcp.md`](references/gcp.md).
 - **Uncertainty stays visible.** Units tgreach could not read are faded. Order-only links,
   widened links and any line touching a faded box are dashed. All are listed under the diagram
   and on stderr.
@@ -83,12 +87,18 @@ line style and the stated boundaries are in [SKILL.md](SKILL.md).
 
 - **One cloud per diagram.** An estate that mixes clouds is refused with the count per cloud;
   `--cloud` draws one and lists what it left out.
-- **Google Cloud has icons for ten products only.** draw.io's other Google Cloud icons are embedded
-  images or generic glyphs, which the pack does not use; everything else is a plain box in its
-  band. AWS and Google Cloud packs cover common resource types, not the whole provider: a type
-  not in the pack is drawn as a plain box and listed.
-- Which service sits in which band is the pack's choice. The guidance names the organizational
-  units, folders and elements; it does not say where each resource type goes.
+- **Seven Google Cloud services have no icon.** Of the pack's 36 Google Cloud services, 11 use
+  draw.io's `mxgraph.gcp3.*` shapes and 18 use embedded SVGs from draw.io's `gcpicons` library
+  (the file is larger for it); the other 7 (Cloud Identity group, Organization policy, VPC peering,
+  Secret Manager, Service account, Subnetwork, VPC Service Controls) are plain boxes. AWS and
+  Google Cloud packs cover common resource types, not the whole provider: a type not in the pack
+  is drawn as a plain box and listed.
+- **Band placement follows the cited guidance only where it names the resource.** The rest is
+  judgement and is marked as such in the cloud's reference file (`references/`): for example
+  Azure public IPs, NAT gateways and per-subscription alert tooling; AWS IAM, CloudWatch,
+  EventBridge and Backup; GCP service accounts, Workload Identity pools, Artifact Registry and
+  Apigee. Most workload services rest only on the generic statement that workloads live in the
+  workload subscription, account or project. Google's bootstrap stage has no band.
 - What is deployed, drift, and links made by name lookups or external code do not show:
   tgreach does not model them, so nothing here can draw them.
 - Inside a remote module nothing is visible unless tgreach is given a local clone with

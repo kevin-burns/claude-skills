@@ -8,8 +8,12 @@
   "default_form": "image",
   "bands_source": {
     "url": "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/",
-    "checked": "2026-12-16",
-    "summary": "Azure landing zone reference architecture: a management group hierarchy for governance, a platform landing zone with management, identity and connectivity subscriptions, and workload landing zones for applications."
+    "also": [
+      "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-management-groups",
+      "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-subscriptions"
+    ],
+    "checked": "2026-12-17",
+    "summary": "Azure landing zone reference architecture: a management group hierarchy for governance, a platform landing zone with management, identity and connectivity subscriptions, and workload landing zones for applications. Microsoft also names a separate Security platform subscription for Microsoft Sentinel; this pack has no security band, so Sentinel sits in Management (the reference diagram groups the Security and Management subscriptions). Per-subscription tooling (action groups, alerts, public IPs, NAT gateways) and Application Insights have no fixed band: the unit's directory or its other services decide. Per-service evidence: references/azure.md."
   },
   "bands": [
     {"name": "governance", "label": "Governance",
@@ -38,10 +42,10 @@
     "log_analytics":      {"label": "Log Analytics", "icon": "management_governance/Log_Analytics_Workspaces.svg", "band": "management", "rank": 70,
                            "types": ["azurerm_log_analytics_workspace", "azurerm_log_analytics_solution"],
                            "modules": ["avm-res-operationalinsights-workspace", "avm-ptn-alz-management"]},
-    "monitor":            {"label": "Monitor", "icon": "management_governance/Monitor.svg", "band": "management", "rank": 40,
-                           "types": ["azurerm_monitor_action_group", "azurerm_monitor_metric_alert", "azurerm_monitor_scheduled_query_rules_alert_v2",
-                                     "azurerm_application_insights"],
-                           "modules": ["avm-res-insights-component"]},
+    "monitor":            {"label": "Monitor", "icon": "management_governance/Monitor.svg", "band": null, "rank": 40,
+                           "types": ["azurerm_monitor_action_group", "azurerm_monitor_metric_alert", "azurerm_monitor_scheduled_query_rules_alert_v2"]},
+    "app_insights":       {"label": "Application Insights", "icon": "management_governance/Application_Insights.svg", "band": null, "rank": 40,
+                           "types": ["azurerm_application_insights"], "modules": ["avm-res-insights-component"]},
     "sentinel":           {"label": "Microsoft Sentinel", "icon": "security/Azure_Sentinel.svg", "band": "management", "rank": 65,
                            "types": ["azurerm_sentinel_log_analytics_workspace_onboarding"]},
     "automation":         {"label": "Automation account", "icon": "management_governance/Automation_Accounts.svg", "band": "management", "rank": 30,

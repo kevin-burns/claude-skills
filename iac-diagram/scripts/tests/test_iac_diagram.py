@@ -10,6 +10,7 @@ IACDIAGRAM_UPDATE_GOLDEN=1 and look at the rendered PNG before committing them.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import copy
 import http.client
@@ -40,6 +41,13 @@ CLOUDS = ("azure", "aws", "gcp")  # each has a fixture estate: fixtures/<cloud>-
 
 def load_doc() -> dict:
     return json.loads(GRAPH.read_text(encoding="utf-8"))
+
+
+GCPICONS_COMMIT = "87d742c0a2dd2b730fac6a19d1896434367b6dbd"
+
+
+def pack_doc(name: str) -> dict:
+    return json.loads((classify.PACK_DIR / f"{name}.json").read_text())
 
 
 def azure():
@@ -113,6 +121,9 @@ class PackTests(unittest.TestCase):
                 for svc in pack.services.values():
                     if svc.icon is None:
                         self.assertEqual(svc.style, "", svc.key)
+                    elif svc.icon.startswith("image:"):
+                        self.assertIn("data:image/svg+xml,", svc.style, svc.key)
+                        self.assertNotIn("{", svc.style, svc.key)
                     else:
                         self.assertTrue(svc.icon.startswith(pack.icon_base), svc.key)
                         self.assertNotIn("data:", svc.icon, svc.key)
@@ -151,6 +162,58 @@ class PackTests(unittest.TestCase):
         for pack in classify.all_packs():
             doc = json.loads((classify.PACK_DIR / f"{pack.name}.json").read_text())
             self.assertTrue(doc["bands_source"]["url"].startswith("https://"), pack.name)
+            for url in doc["bands_source"].get("also", []):
+                self.assertTrue(url.startswith("https://"), (pack.name, url))
+
+    def test_gcp_embedded_icons_are_in_the_data_file_and_decode_to_svg(self):
+        pack = classify.load_pack("gcp")
+        raw = json.loads((classify.PACK_DIR / pack_doc("gcp")["image_data"]).read_text())
+        self.assertEqual(raw["source"]["commit"], GCPICONS_COMMIT)
+        used = {s["image"] for s in pack_doc("gcp")["services"].values() if s.get("image")}
+        icons = {i["title"]: i["svg_base64"] for i in raw["icons"]}
+        self.assertEqual(len(icons), len(raw["icons"]), "a title appears twice")
+        self.assertEqual(set(icons), used, "the data file holds exactly the icons the pack uses")
+        for title, b64 in icons.items():
+            with self.subTest(title=title):
+                self.assertTrue(base64.b64decode(b64, validate=True).lstrip().startswith(b"<svg"))
+        drawn = [s for s in pack.services.values() if s.icon and s.icon.startswith("image:")]
+        self.assertTrue(drawn)
+        for svc in drawn:
+            self.assertIn("shape=image;", svc.style, svc.key)
+        # a service never names both a stencil and an image
+        for name, s in pack_doc("gcp")["services"].items():
+            self.assertFalse(s.get("image") and s["icon"], name)
+
+    def test_pack_rejects_an_image_that_is_not_in_the_data_file(self):
+        doc = pack_doc("gcp")
+        doc["services"]["dns"]["image"] = "Not A Real Title"
+        with self.assertRaisesRegex(classify.PackError, "not in the image data"):
+            classify.Pack(doc)
+
+    def test_pack_rejects_a_service_with_a_stencil_and_an_image(self):
+        doc = pack_doc("gcp")
+        doc["services"]["gke"]["image"] = "Cloud DNS"
+        with self.assertRaisesRegex(classify.PackError, "both a stencil icon and an image"):
+            classify.Pack(doc)
+
+    @unittest.skipUnless(os.environ.get("IACDIAGRAM_NETWORK") == "1", "set IACDIAGRAM_NETWORK=1 to probe icons")
+    def test_gcp_embedded_icons_appear_verbatim_in_the_pinned_upstream_file(self):
+        data = json.loads((classify.PACK_DIR / pack_doc("gcp")["image_data"]).read_text())
+        raw = {i["title"]: i["svg_base64"] for i in data["icons"]}
+        src = data["source"]
+        conn = http.client.HTTPSConnection("raw.githubusercontent.com", timeout=60)
+        try:
+            conn.request("GET", f"/jgraph/drawio/{src['commit']}/{src['path']}")
+            text = conn.getresponse().read().decode("utf-8")
+        finally:
+            conn.close()
+        upstream = re.findall(r"\b(?:n|s1) \+ '([^';]*)[^']*',\s*[^,]+,[^,]+,\s*'',\s*'([^']*)'", text)
+        self.assertGreater(len(upstream), 100)
+        pairs = set(upstream)
+        self.assertFalse([b for b, t in upstream if t == "Not A Real Title"], "negative control")
+        for title, b64 in sorted(raw.items()):
+            with self.subTest(title=title):
+                self.assertIn((b64, title), pairs)
 
     @unittest.skipUnless(os.environ.get("IACDIAGRAM_NETWORK") == "1", "set IACDIAGRAM_NETWORK=1 to probe icons")
     def test_every_icon_resolves_and_a_made_up_one_does_not(self):
@@ -187,7 +250,7 @@ class PackTests(unittest.TestCase):
 
             self.assertFalse(index_lists(styles, pack.icon_base + "not_a_real_icon_x", "#4285f4"), "negative control")
             for name, svc in sorted(pack.services.items()):
-                if svc.icon:
+                if svc.icon and not svc.icon.startswith("image:"):  # embedded images have their own test
                     with self.subTest(pack=pack.name, service=name):
                         self.assertTrue(index_lists(styles, svc.icon, doc["services"][name]["color"]), svc.icon)
 
@@ -522,9 +585,10 @@ class RoutingHintTests(unittest.TestCase):
 
     def test_a_service_without_an_icon_is_a_plain_box_with_its_name(self):
         d = build_diagram("resource", "gcp")
-        folder = next(n for n in d.nodes if n.service and n.service.key == "folder")
-        self.assertEqual(folder.label, "Folder")
-        plain = [c for c in cells_of(render("resource", cloud="gcp")) if c.get("value", "").startswith("<b>Folder")]
+        folder = next(n for n in d.nodes if n.service and n.service.key == "org_policy")
+        self.assertEqual(folder.label, "Organization policy")
+        cells = cells_of(render("resource", cloud="gcp"))
+        plain = [c for c in cells if c.get("value", "").startswith("<b>Organization policy")]
         self.assertEqual(len(plain), 1)
         self.assertTrue(plain[0]["style"].startswith("rounded=1;"))
 

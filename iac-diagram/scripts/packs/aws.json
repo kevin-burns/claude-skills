@@ -11,13 +11,17 @@
   "default_form": "tile",
   "icon_index": "https://cdn.jsdelivr.net/gh/jgraph/drawio-mcp@main/shape-search/search-index.json",
   "bands_source": {
-    "url": "https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/recommended-ous-and-accounts.html",
+    "url": "https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/foundational-ous.html",
+    "also": [
+      "https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/recommended-ous-and-accounts.html",
+      "https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/org-management.html"
+    ],
     "checked": "2026-12-17",
-    "summary": "Organizing Your AWS Environment Using Multiple Accounts: recommended organizational units. Foundational OUs: Security (security policies, governance and compliance controls) and Infrastructure (core infrastructure and networking shared across the organization). Application OU: Workloads (business-specific workloads, production and non-production). Experimental OU: Sandbox. The governance band is not an OU: it holds the Organizations, SCP and Control Tower resources that the guidance places in the organization's management account, and the choice of which services sit in which band is this pack's, not the page's."
+    "summary": "Organizing Your AWS Environment Using Multiple Accounts and the AWS Security Reference Architecture. Foundational OUs: Security (Log Archive and Security Tooling accounts) and Infrastructure (shared infrastructure such as the Network and Shared Services accounts). Workloads OU: business-specific workloads, production and non-production. The management account is an account, not an OU: it holds Organizations, SCPs and Control Tower, so that band is labelled Management account. IAM Identity Center runs there by default, but AWS recommends delegating it to the Shared Services account, so a unit under a shared-services path lands in infrastructure. Network services (Transit Gateway, Network Firewall, Direct Connect, Route 53) are documented in the Network account; RAM, WAF and CloudFront are documented there too, but AWS also shows them in application accounts, so RAM defaults to infrastructure and WAF and CloudFront have no fixed band (the directory decides). Judgement, not documented: IAM, CloudWatch, EventBridge and Backup. Per-service evidence: references/aws.md."
   },
   "bands": [
-    {"name": "governance", "label": "Organization and governance",
-     "path_keywords": ["governance", "organization", "organizations", "management-account", "management_account", "org", "scp", "scps", "control-tower", "controltower", "identity", "sso"]},
+    {"name": "management", "label": "Management account",
+     "path_keywords": ["management", "governance", "organization", "organizations", "management-account", "management_account", "org", "scp", "scps", "control-tower", "controltower", "identity", "sso"]},
     {"name": "security", "label": "Security OU (security and log archive)",
      "path_keywords": ["security", "log-archive", "log_archive", "logarchive", "logging", "audit", "guardduty", "securityhub"]},
     {"name": "infrastructure", "label": "Infrastructure OU (network and shared services)",
@@ -27,17 +31,17 @@
   ],
   "default_band": "workloads",
   "services": {
-    "organizations":   {"label": "AWS Organizations", "icon": "organizations", "color": "#E7157B", "band": "governance", "rank": 90,
+    "organizations":   {"label": "AWS Organizations", "icon": "organizations", "color": "#E7157B", "band": "management", "rank": 90,
                         "types": ["aws_organizations_organization", "aws_organizations_organizational_unit", "aws_organizations_account",
                                   "aws_organizations_policy", "aws_organizations_delegated_administrator"]},
-    "control_tower":   {"label": "Control Tower", "icon": "control_tower", "color": "#E7157B", "band": "governance", "rank": 88,
+    "control_tower":   {"label": "Control Tower", "icon": "control_tower", "color": "#E7157B", "band": "management", "rank": 88,
                         "types": ["aws_controltower_control", "aws_controltower_landing_zone"]},
-    "identity_center": {"label": "IAM Identity Center", "icon": "single_sign_on", "color": "#DD344C", "band": "governance", "rank": 70,
+    "identity_center": {"label": "IAM Identity Center", "icon": "single_sign_on", "color": "#DD344C", "band": "management", "rank": 70,
                         "types": ["aws_ssoadmin_permission_set", "aws_ssoadmin_account_assignment", "aws_ssoadmin_managed_policy_attachment"]},
     "iam":             {"label": "IAM", "icon": "identity_and_access_management", "color": "#DD344C", "band": null, "rank": 30,
                         "types": ["aws_iam_role", "aws_iam_policy", "aws_iam_user", "aws_iam_group", "aws_iam_instance_profile",
                                   "aws_iam_openid_connect_provider", "aws_iam_saml_provider"]},
-    "ram":             {"label": "Resource Access Manager", "icon": "resource_access_manager", "color": "#DD344C", "band": null, "rank": 25,
+    "ram":             {"label": "Resource Access Manager", "icon": "resource_access_manager", "color": "#DD344C", "band": "infrastructure", "rank": 25,
                         "types": ["aws_ram_resource_share", "aws_ram_resource_association", "aws_ram_principal_association"]},
     "cloudtrail":      {"label": "CloudTrail", "icon": "cloudtrail", "color": "#E7157B", "band": "security", "rank": 80,
                         "types": ["aws_cloudtrail", "aws_cloudtrail_event_data_store"]},
