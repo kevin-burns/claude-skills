@@ -48,8 +48,8 @@ draw.io CLI: orthogonal routing, PNG/SVG/PDF export
 - **Bands** follow each cloud's own guidance, cited in its pack:
   Microsoft's
   [Azure landing zone reference architecture](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/);
-  AWS's [recommended organizational units](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/recommended-ous-and-accounts.html)
-  (Management account, Security, Infrastructure, Workloads); Google's
+  AWS's [foundational organizational units](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/foundational-ous.html)
+  and Security Reference Architecture (Management account, Security, Infrastructure, Workloads); Google's
   [landing zone design](https://cloud.google.com/architecture/landing-zones) (resource hierarchy,
   identity, security controls, monitoring and logging, network, service projects).
   A unit's band comes from its directory name first (`workloads/app1/network` is a workload,
@@ -65,6 +65,32 @@ draw.io CLI: orthogonal routing, PNG/SVG/PDF export
 
 ## Use
 
+### Install once
+
+```bash
+brew install kevin-burns/tap/tgreach   # reads the HCL; v0.2.0 or later
+```
+
+The skill itself is Python 3.10+ standard library. Install the
+[draw.io desktop app](https://www.drawio.com) as well if you want routed edges and PNG, SVG or
+PDF export; the `.drawio` file opens without it.
+
+### From Claude
+
+Ask for the picture in plain words, in the repository you want drawn:
+
+- "Draw the architecture of this Terragrunt repo."
+- "Diagram the landing zone under `live/`, resource level, landscape for a slide."
+- "Visualise what this Terraform root deploys."
+
+Claude runs the steps below and reports what it could not read. A flowchart, or a diagram of a
+system described in words rather than read from code, is the `drawio` or `excalidraw-diagram`
+skill.
+
+### From the command line
+
+A Terragrunt tree:
+
 ```bash
 tgreach graph --live live --json > graph.json
 python3 scripts/diagram.py graph.json -o architecture.drawio --title "Contoso landing zone"
@@ -72,9 +98,23 @@ drawio -x -f xml --layout '[{"layout":"orthogonalEdge"}]' -o routed.drawio archi
 drawio -x -f png -e -b 10 -o architecture.drawio.png routed.drawio
 ```
 
-`--level resource` draws the resources inside each unit, and `--landscape` lays the bands out as
-columns for a slide. Full usage, the meaning of every
-line style and the stated boundaries are in [SKILL.md](SKILL.md).
+A single Terraform or OpenTofu root module, with no Terragrunt:
+
+```bash
+tgreach graph --root path/to/root --json > graph.json
+python3 scripts/diagram.py graph.json -o architecture.drawio --level resource
+```
+
+| Option | What it does |
+|---|---|
+| `--level unit` / `resource` | one box per Terragrunt unit (the default for a tree), or the resources inside each unit |
+| `--landscape` | bands side by side as columns, for a slide; stacked rows otherwise, for a document |
+| `--title` | the diagram title |
+| `--cloud azure` / `aws` / `gcp` | which cloud to draw when the code mixes clouds; without it a mixed estate is refused with the count per cloud |
+| `tgreach graph --source-map REPO=DIR` | read a remote module from a local clone, so its resources are drawn instead of faded |
+
+The cloud is picked from the resource types (`azurerm_`/`azapi_`, `aws_`, `google_`). The
+meaning of every line style and the stated boundaries are in [SKILL.md](SKILL.md).
 
 ## Requirements
 
