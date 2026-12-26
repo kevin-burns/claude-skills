@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import html
 
-from .layout import GROUP_HEAD
+from .layout import GROUP_HEAD, legend_boxes, legend_lines
 from .model import Box, Placed
 
 BAND_FILLS = ["#eef3f8", "#f1f6ee", "#f7f2ec", "#f2eff7", "#f7f7f4", "#eef6f6"]
@@ -118,17 +118,11 @@ def emit(placed: Placed) -> str:
         cells.append(f'<mxCell id="e{i}" style="{_attr(style)}" edge="1" parent="1" source="{ids[e.src]}" '
                      f'target="{ids[e.dst]}"><mxGeometry relative="1" as="geometry"/></mxCell>')
 
-    legend = [
-        "Solid arrow: an output feeds an input (arrow points at the consumer). Dashed grey: order only, "
-        "or uncertain. Plain line: associated (assignment, association, diagnostics). Faded: not read.",
-        "Advisory: drawn from the code, not from state. Lookups by name, external code and drift are not shown.",
-    ] + d.notes
-    y = placed.legend_y
-    for i, text in enumerate(legend, start=1):
+    boxes = legend_boxes(d, placed.page_w, placed.legend_y)
+    for i, (text, box) in enumerate(zip(legend_lines(d), boxes, strict=True), start=1):
         cells.append(_vertex(f"legend{i}", html.escape(text, quote=False),
                              "text;html=1;align=left;verticalAlign=top;fontSize=10;fontColor=#5a6b7c;whiteSpace=wrap;",
-                             Box(40, y, placed.page_w - 80, 28)))
-        y += 30
+                             box))
 
     body = "".join(cells)
     return (f'<mxfile host="iac-diagram"><diagram id="iac-diagram" name="{_attr(d.title)}">'

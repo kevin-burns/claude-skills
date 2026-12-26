@@ -483,6 +483,19 @@ class OutputTests(unittest.TestCase):
                     golden.write_text(xml, encoding="utf-8")
                 self.assertEqual(xml, golden.read_text(encoding="utf-8"))
 
+    def test_legend_lines_never_overlap_and_grow_with_wrapping(self):
+        # The gcp unit diagram is a narrow portrait page: its first legend line wraps to three
+        # lines there, and a fixed 28px cell let it run over the next one (claude-skills-ftxr).
+        placed = layout.place(build_diagram("unit", "gcp"))
+        boxes = layout.legend_boxes(placed.diagram, placed.page_w, placed.legend_y)
+        self.assertEqual(len(boxes), len(layout.legend_lines(placed.diagram)))
+        for a, b in itertools.pairwise(boxes):
+            self.assertLessEqual(a.y + a.h, b.y)
+        self.assertGreaterEqual(boxes[0].h, 3 * 13)  # three wrapped 10px lines
+        self.assertLessEqual(boxes[-1].y + boxes[-1].h, placed.page_h)
+        xml_text = render("unit", False, "gcp")
+        self.assertIn(f'y="{boxes[0].y}" width="{boxes[0].w}" height="{boxes[0].h}"', xml_text)
+
     def test_deterministic(self):
         for cloud in CLOUDS:
             self.assertEqual(render("resource", cloud=cloud), render("resource", cloud=cloud))

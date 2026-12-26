@@ -31,7 +31,52 @@ BAND_MAX_W = 1500
 ACROSS_UNIT_COLS = 3
 ACROSS_BAND_MAX_W = 700
 ACROSS_BAND_MIN_W = 240
-LEGEND_H = 30
+LEGEND_H = 30       # one legend cell of up to two lines, and the step to the next
+LEGEND_LINE_H = 13  # one wrapped line of the 10px legend text
+LEGEND_CHAR_W = 5.6  # a little over the average 10px Helvetica glyph, so wrapping is overestimated
+LEGEND_TEXT = (
+    "Solid arrow: an output feeds an input (arrow points at the consumer). Dashed grey: order only, "
+    "or uncertain. Plain line: associated (assignment, association, diagnostics). Faded: not read.",
+    "Advisory: drawn from the code, not from state. Lookups by name, external code and drift are not shown.",
+)
+
+
+def legend_lines(diagram: Diagram) -> list[str]:
+    """The legend, then one line per note: what the emitter writes under the bands."""
+    return list(LEGEND_TEXT) + list(diagram.notes)
+
+
+def _wrapped_lines(text: str, width: int) -> int:
+    """How many lines draw.io's word wrap needs for `text` in a cell `width` wide (estimate)."""
+    per_line = max(1, int((width - 4) / LEGEND_CHAR_W))
+    lines, used = 1, 0
+    for word in text.split():
+        need = len(word) if used == 0 else used + 1 + len(word)
+        if need <= per_line:
+            used = need
+        else:
+            lines += 1
+            used = min(len(word), per_line)
+    return lines
+
+
+def legend_boxes(diagram: Diagram, page_w: int, legend_y: int) -> list[Box]:
+    """One box per legend line, each tall enough for its text wrapped at the page width.
+
+    A fixed height let a long line wrap over the next one on a narrow portrait page.
+    """
+    width = page_w - 2 * MARGIN
+    boxes, y = [], legend_y
+    for text in legend_lines(diagram):
+        h = max(LEGEND_H - 2, _wrapped_lines(text, width) * LEGEND_LINE_H + 2)
+        boxes.append(Box(MARGIN, y, width, h))
+        y += h + 2
+    return boxes
+
+
+def _legend_bottom(diagram: Diagram, page_w: int, legend_y: int) -> int:
+    last = legend_boxes(diagram, page_w, legend_y)[-1]
+    return last.y + last.h
 
 
 def depths(diagram: Diagram) -> dict[str, int]:
@@ -118,7 +163,7 @@ def place(diagram: Diagram, across: bool = False) -> Placed:
         y += bh + BAND_GAP
 
     legend_y = y
-    page_h = legend_y + LEGEND_H * (2 + len(diagram.notes)) + MARGIN
+    page_h = _legend_bottom(diagram, page_w, legend_y) + MARGIN
     return Placed(diagram, page_w, page_h, band_boxes, group_boxes, node_boxes, legend_y)
 
 
@@ -140,7 +185,7 @@ def _place_across(diagram: Diagram, used_bands, content) -> Placed:
         x += bw + BAND_GAP
     page_w = max(x - BAND_GAP + MARGIN, 2 * MARGIN + CELL_W)
     legend_y = top + band_h + BAND_GAP
-    page_h = legend_y + LEGEND_H * (2 + len(diagram.notes)) + MARGIN
+    page_h = _legend_bottom(diagram, page_w, legend_y) + MARGIN
     return Placed(diagram, page_w, page_h, band_boxes, group_boxes, node_boxes, legend_y, across=True)
 
 
