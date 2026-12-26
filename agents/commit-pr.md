@@ -14,7 +14,7 @@ ask for it rather than guessing. For a one-line commit the caller will usually w
 your value is the longer PR/MR prose.
 
 ## Per-repo override
-If the repo has `skills/commit-style.md` (or commit conventions in `AGENTS.md`), read and
+If the repo has `agents/commit-style.md` (or commit conventions in `AGENTS.md`), read and
 follow it — it takes precedence over the defaults below.
 
 ## Defaults
