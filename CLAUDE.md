@@ -20,7 +20,7 @@ bd close <id>         # Complete work
 
 - Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
 - Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
+- Persistent knowledge goes in Claude Code's memory directory (its `MEMORY.md` index). `bd remember` holds older notes that `bd prime` still loads: check both before saving, and never save one fact in both
 
 **Architecture in one line:** issues live in a local Dolt DB with no remote, on purpose: this repository is public, so beads data is never pushed. `.beads/issues.jsonl` is a passive export.
 
