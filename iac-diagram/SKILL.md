@@ -92,7 +92,7 @@ drawio -x -f png -e -b 10 -o architecture.drawio.png routed.drawio
 ```
 
 `orthogonalEdge` is draw.io's libavoid router; a bare `--layout libavoid` is rejected (checked on
-32.8.8). The generator marks each label under an icon as an obstacle, and each unit frame's title
+33.0.9). The generator marks each label under an icon as an obstacle, and each unit frame's title
 is a separate text cell over the frame's head, so the router takes lines around both, not
 through them.
 
