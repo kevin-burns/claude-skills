@@ -322,8 +322,8 @@
       "seed": 600001, "version": 1, "versionNonce": 600002, "isDeleted": false,
       "groupIds": [], "boundElements": null, "link": null, "locked": false,
       "points": [[0, 0], [110, 0]],
-      "startBinding": {"elementId": "commit_ellipse", "focus": 0, "gap": 4},
-      "endBinding": {"elementId": "build_rect", "focus": 0, "gap": 4},
+      "startBinding": {"elementId": "commit_ellipse", "focus": 0, "gap": 4, "fixedPoint": [1.0, 0.5], "mode": "orbit"},
+      "endBinding": {"elementId": "build_rect", "focus": 0, "gap": 4, "fixedPoint": [0.0, 0.5], "mode": "orbit"},
       "startArrowhead": null, "endArrowhead": "arrow"
     },
     {
@@ -336,8 +336,8 @@
       "seed": 600003, "version": 1, "versionNonce": 600004, "isDeleted": false,
       "groupIds": [], "boundElements": null, "link": null, "locked": false,
       "points": [[0, 0], [110, 0]],
-      "startBinding": {"elementId": "build_rect", "focus": 0, "gap": 4},
-      "endBinding": {"elementId": "test_diamond", "focus": 0, "gap": 4},
+      "startBinding": {"elementId": "build_rect", "focus": 0, "gap": 4, "fixedPoint": [1.0, 0.5], "mode": "orbit"},
+      "endBinding": {"elementId": "test_diamond", "focus": 0, "gap": 4, "fixedPoint": [0.0, 0.5], "mode": "orbit"},
       "startArrowhead": null, "endArrowhead": "arrow"
     },
     {
@@ -350,8 +350,8 @@
       "seed": 600005, "version": 1, "versionNonce": 600006, "isDeleted": false,
       "groupIds": [], "boundElements": null, "link": null, "locked": false,
       "points": [[0, 0], [110, 0]],
-      "startBinding": {"elementId": "test_diamond", "focus": 0, "gap": 4},
-      "endBinding": {"elementId": "deploy_rect", "focus": 0, "gap": 4},
+      "startBinding": {"elementId": "test_diamond", "focus": 0, "gap": 4, "fixedPoint": [1.0, 0.5], "mode": "orbit"},
+      "endBinding": {"elementId": "deploy_rect", "focus": 0, "gap": 4, "fixedPoint": [0.0, 0.5], "mode": "orbit"},
       "startArrowhead": null, "endArrowhead": "arrow"
     },
     {
@@ -364,8 +364,8 @@
       "seed": 600007, "version": 1, "versionNonce": 600008, "isDeleted": false,
       "groupIds": [], "boundElements": null, "link": null, "locked": false,
       "points": [[0, 0], [110, 0]],
-      "startBinding": {"elementId": "deploy_rect", "focus": 0, "gap": 4},
-      "endBinding": {"elementId": "prod_ellipse", "focus": 0, "gap": 4},
+      "startBinding": {"elementId": "deploy_rect", "focus": 0, "gap": 4, "fixedPoint": [1.0, 0.5], "mode": "orbit"},
+      "endBinding": {"elementId": "prod_ellipse", "focus": 0, "gap": 4, "fixedPoint": [0.0, 0.5], "mode": "orbit"},
       "startArrowhead": null, "endArrowhead": "arrow"
     },
     {
@@ -378,8 +378,8 @@
       "seed": 600009, "version": 1, "versionNonce": 600010, "isDeleted": false,
       "groupIds": [], "boundElements": null, "link": null, "locked": false,
       "points": [[0, 0], [0, 126]],
-      "startBinding": {"elementId": "test_diamond", "focus": 0, "gap": 4},
-      "endBinding": {"elementId": "rollback_rect", "focus": 0, "gap": 4},
+      "startBinding": {"elementId": "test_diamond", "focus": 0, "gap": 4, "fixedPoint": [0.5, 1.0], "mode": "orbit"},
+      "endBinding": {"elementId": "rollback_rect", "focus": 0, "gap": 4, "fixedPoint": [0.5, 0.0], "mode": "orbit"},
       "startArrowhead": null, "endArrowhead": "arrow"
     },
     {
@@ -392,8 +392,8 @@
       "seed": 600011, "version": 1, "versionNonce": 600012, "isDeleted": false,
       "groupIds": [], "boundElements": null, "link": null, "locked": false,
       "points": [[0, 0], [506, 0], [506, -190]],
-      "startBinding": {"elementId": "rollback_rect", "focus": 0, "gap": 4},
-      "endBinding": {"elementId": "prod_ellipse", "focus": 0, "gap": 4},
+      "startBinding": {"elementId": "rollback_rect", "focus": 0, "gap": 4, "fixedPoint": [1.0, 0.5], "mode": "orbit"},
+      "endBinding": {"elementId": "prod_ellipse", "focus": 0, "gap": 4, "fixedPoint": [0.5, 1.0], "mode": "orbit"},
       "startArrowhead": null, "endArrowhead": "arrow"
     },
 

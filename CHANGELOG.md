@@ -17,15 +17,27 @@ Dates are the date the work landed on `main`.
 
 Before this, the skill drew arrows as free lines near their boxes, so in Excalidraw moving a box left
 its arrows behind. `references/scripts/bind_arrows.py` now writes the bindings both ways (arrow and
-shapes), places each end exactly on a shape edge, and creates the arrow when it is missing. Use it
-whenever a diagram has arrows between boxes, icons or zones; `--check` lists any arrow end that is
-unbound or points to a missing shape, so it can be run before delivering a diagram.
+shapes), places each end on the shape's outline, and creates the arrow when it is missing.
+Contributed by @LeoC-SYD in #70.
+
+Use it whenever a diagram has arrows between boxes, icons or zones. `--check` lists every arrow end
+that will not stay attached: unbound, pointing at a missing shape, not listed by its shape, or
+missing `fixedPoint`. An arrow that connects no shapes on purpose (a sequence message, a callout) is
+marked `"customData": {"free": true}` and skipped. `--upgrade` adds what older bindings lack without
+moving anything; both shipped examples were upgraded or marked this way and now pass.
+
+Tested in Excalidraw itself (excalidraw.com, 2027-01-01): dragging either shape moves the arrow's
+end with it, and an end attached off the middle of an edge keeps its place. That needed
+`fixedPoint`, which current Excalidraw reads: with the older `focus` alone, the end followed the
+shape but landed elsewhere on it. Each binding now carries both.
+`tests/test_bind_arrows_in_excalidraw.py` repeats those drags with that negative control; it is
+opt-in (`EXCALIDRAW_E2E=1`) because it needs the network.
 
 It does not lay shapes out or choose routes: straight arrows need the shapes' centres lined up
-first, and elbows are given as waypoints. It does not move arrow text labels either.
-
-An arrow meant to stay free, such as a callout, is marked `"customData": {"free": true}` and
-`--check` skips it. Contributed by @LeoC-SYD in #70.
+first, and elbows are given as waypoints. It refuses rotated shapes, links to lines or arrows, and
+points outside an edge, and changes nothing when it refuses. Not tested: dragging in older
+Excalidraw editors (such as the 0.18.1 the skill renders with, beyond rendering), and dragging an
+ellipse or diamond.
 
 ## 2026-12-17
 
