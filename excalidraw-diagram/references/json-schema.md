@@ -59,9 +59,13 @@ All elements share these:
 {
   "elementId": "shapeId",
   "focus": 0,
-  "gap": 2
+  "gap": 2,
+  "fixedPoint": [1, 0.5],
+  "mode": "orbit"
 }
 ```
+
+`fixedPoint` is where the end attaches, as fractions of the shape's width and height; current Excalidraw uses it to keep the end in place when the shape moves (`focus` / `gap` are the older form, kept for older editors). Both shapes must also list the arrow in `boundElements`. Let `scripts/bind_arrows.py` write these rather than editing them by hand.
 
 ## Rectangle Roundness
 

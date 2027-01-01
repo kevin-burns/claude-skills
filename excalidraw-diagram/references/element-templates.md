@@ -212,8 +212,8 @@ a container (see "Text (centered in shape)") — a container wraps to its width.
   "link": null,
   "locked": false,
   "points": [[0, 0], [118, 0]],
-  "startBinding": {"elementId": "elem1", "focus": 0, "gap": 2},
-  "endBinding": {"elementId": "elem2", "focus": 0, "gap": 2},
+  "startBinding": {"elementId": "elem1", "focus": 0, "gap": 2, "fixedPoint": [1, 0.5], "mode": "orbit"},
+  "endBinding": {"elementId": "elem2", "focus": 0, "gap": 2, "fixedPoint": [0, 0.5], "mode": "orbit"},
   "startArrowhead": null,
   "endArrowhead": "arrow"
 }

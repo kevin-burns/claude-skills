@@ -141,7 +141,7 @@
     },
 
     {
-      "type": "arrow", "id": "m1", "x": 170, "y": 240, "width": 350, "height": 0,
+      "type": "arrow", "id": "m1", "customData": {"free": true}, "x": 170, "y": 240, "width": 350, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200001, "version": 1, "versionNonce": 200002, "isDeleted": false,
@@ -159,7 +159,7 @@
     },
 
     {
-      "type": "arrow", "id": "m2", "x": 520, "y": 303, "width": 350, "height": 0,
+      "type": "arrow", "id": "m2", "customData": {"free": true}, "x": 520, "y": 303, "width": 350, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200005, "version": 1, "versionNonce": 200006, "isDeleted": false,
@@ -177,7 +177,7 @@
     },
 
     {
-      "type": "arrow", "id": "m3", "x": 870, "y": 366, "width": 350, "height": 0,
+      "type": "arrow", "id": "m3", "customData": {"free": true}, "x": 870, "y": 366, "width": 350, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200009, "version": 1, "versionNonce": 200010, "isDeleted": false,
@@ -195,7 +195,7 @@
     },
 
     {
-      "type": "arrow", "id": "m4", "x": 520, "y": 429, "width": 720, "height": 0,
+      "type": "arrow", "id": "m4", "customData": {"free": true}, "x": 520, "y": 429, "width": 720, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200013, "version": 1, "versionNonce": 200014, "isDeleted": false,
@@ -214,7 +214,7 @@
     },
 
     {
-      "type": "arrow", "id": "m5", "x": 1240, "y": 492, "width": 720, "height": 0,
+      "type": "arrow", "id": "m5", "customData": {"free": true}, "x": 1240, "y": 492, "width": 720, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200017, "version": 1, "versionNonce": 200018, "isDeleted": false,
@@ -232,7 +232,7 @@
     },
 
     {
-      "type": "arrow", "id": "m6", "x": 520, "y": 555, "width": 720, "height": 0,
+      "type": "arrow", "id": "m6", "customData": {"free": true}, "x": 520, "y": 555, "width": 720, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200021, "version": 1, "versionNonce": 200022, "isDeleted": false,
@@ -250,7 +250,7 @@
     },
 
     {
-      "type": "arrow", "id": "m7", "x": 1240, "y": 618, "width": 720, "height": 0,
+      "type": "arrow", "id": "m7", "customData": {"free": true}, "x": 1240, "y": 618, "width": 720, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200025, "version": 1, "versionNonce": 200026, "isDeleted": false,
@@ -269,7 +269,7 @@
     },
 
     {
-      "type": "arrow", "id": "m8", "x": 520, "y": 681, "width": 350, "height": 0,
+      "type": "arrow", "id": "m8", "customData": {"free": true}, "x": 520, "y": 681, "width": 350, "height": 0,
       "strokeColor": "#c2410c", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 200029, "version": 1, "versionNonce": 200030, "isDeleted": false,
@@ -296,7 +296,7 @@
     },
 
     {
-      "type": "arrow", "id": "m9", "x": 870, "y": 744, "width": 370, "height": 0,
+      "type": "arrow", "id": "m9", "customData": {"free": true}, "x": 870, "y": 744, "width": 370, "height": 0,
       "strokeColor": "#047857", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 3, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 300001, "version": 1, "versionNonce": 300002, "isDeleted": false,
@@ -314,7 +314,7 @@
     },
 
     {
-      "type": "arrow", "id": "m10", "x": 1240, "y": 807, "width": 370, "height": 0,
+      "type": "arrow", "id": "m10", "customData": {"free": true}, "x": 1240, "y": 807, "width": 370, "height": 0,
       "strokeColor": "#047857", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 3, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 300005, "version": 1, "versionNonce": 300006, "isDeleted": false,
@@ -332,7 +332,7 @@
     },
 
     {
-      "type": "arrow", "id": "m11", "x": 870, "y": 873, "width": 740, "height": 0,
+      "type": "arrow", "id": "m11", "customData": {"free": true}, "x": 870, "y": 873, "width": 740, "height": 0,
       "strokeColor": "#047857", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 300009, "version": 1, "versionNonce": 300010, "isDeleted": false,
@@ -351,7 +351,7 @@
     },
 
     {
-      "type": "arrow", "id": "m12", "x": 1610, "y": 936, "width": 740, "height": 0,
+      "type": "arrow", "id": "m12", "customData": {"free": true}, "x": 1610, "y": 936, "width": 740, "height": 0,
       "strokeColor": "#047857", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 2, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 300013, "version": 1, "versionNonce": 300014, "isDeleted": false,
@@ -378,7 +378,7 @@
       "groupIds": [], "boundElements": null, "link": null, "locked": false, "containerId": null, "lineHeight": 1.25
     },
     {
-      "type": "arrow", "id": "callout_line", "x": 1056, "y": 835, "width": 296, "height": 180,
+      "type": "arrow", "id": "callout_line", "customData": {"free": true}, "x": 1056, "y": 835, "width": 296, "height": 180,
       "strokeColor": "#94a3b8", "backgroundColor": "transparent", "fillStyle": "solid",
       "strokeWidth": 1, "strokeStyle": "dashed", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 400002, "version": 1, "versionNonce": 400003, "isDeleted": false,
@@ -400,7 +400,7 @@
       "strokeColor": "#334155", "backgroundColor": "#1e293b", "fillStyle": "solid",
       "strokeWidth": 1, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 400006, "version": 1, "versionNonce": 400007, "isDeleted": false,
-      "groupIds": [], "boundElements": null, "link": null, "locked": false, "roundness": {"type": 3}
+      "groupIds": [], "boundElements": [{"id": "exchange_arrow", "type": "arrow"}], "link": null, "locked": false, "roundness": {"type": 3}
     },
     {
       "type": "text", "id": "req_l1", "x": 202, "y": 1104, "width": 600, "height": 18,
@@ -490,7 +490,7 @@
       "strokeWidth": 3, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 400026, "version": 1, "versionNonce": 400027, "isDeleted": false,
       "groupIds": [], "boundElements": null, "link": null, "locked": false,
-      "points": [[0, 0], [152, 0]], "startBinding": null, "endBinding": null, "startArrowhead": null, "endArrowhead": "arrow"
+      "points": [[0, 0], [152, 0]], "startBinding": {"elementId": "req_box", "focus": 0, "gap": 4, "fixedPoint": [1, 0.4914], "mode": "orbit"}, "endBinding": {"elementId": "res_box", "focus": 0, "gap": 4, "fixedPoint": [0, 0.4914], "mode": "orbit"}, "startArrowhead": null, "endArrowhead": "arrow"
     },
     {
       "type": "text", "id": "exchange_lbl", "x": 826, "y": 1176, "width": 150, "height": 16,
@@ -516,7 +516,7 @@
       "strokeColor": "#334155", "backgroundColor": "#1e293b", "fillStyle": "solid",
       "strokeWidth": 1, "strokeStyle": "solid", "roughness": 0, "opacity": 100, "angle": 0,
       "seed": 400032, "version": 1, "versionNonce": 400033, "isDeleted": false,
-      "groupIds": [], "boundElements": null, "link": null, "locked": false, "roundness": {"type": 3}
+      "groupIds": [], "boundElements": [{"id": "exchange_arrow", "type": "arrow"}], "link": null, "locked": false, "roundness": {"type": 3}
     },
     {
       "type": "text", "id": "res_l1", "x": 1002, "y": 1102, "width": 580, "height": 18,
